@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="Form kegiatan harian grower Greenhouse Produksi 2 - PT. Agri Wangi Berry">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <title>Kegiatan Grower GH 2 - AWB</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./gh2.css">
+</head>
+<body>
+
+<header class="app-header" id="app-header">
+  <img class="brand-logo" src="./logo-awb.png" alt="Agri Wangi Berry">
+  <h1>Kegiatan Grower GH 2</h1>
+  <div id="sync-dot" class="auth-status" role="status" aria-label="Status kirim"></div>
+</header>
+
+<div class="container" id="app-container">
+  <div class="view active" id="gh2">
+
+    <div class="gh2-banner" id="gh2-banner" hidden></div>
+
+    <div class="card">
+      <div class="card-title">Identitas</div>
+      <div class="input-group">
+        <label class="required" for="f-nama">Nama Lengkap</label>
+        <select id="f-nama" required><option value="">Pilih nama...</option></select>
+      </div>
+      <div class="row-2">
+        <div class="input-group">
+          <label class="required" for="f-tgl">Tanggal</label>
+          <input type="date" id="f-tgl" required>
+        </div>
+        <div class="input-group">
+          <label class="required" for="f-email">Email</label>
+          <input type="email" id="f-email" inputmode="email" autocomplete="email" placeholder="nama@gmail.com" required>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Pruning dan Panen</div>
+      <p class="gh2-hint">Isi jumlah row (boleh desimal, mis. 3,5 atau 1/2). Kosongkan kalau tidak dikerjakan.</p>
+      <div class="row-2">
+        <div class="input-group"><label for="n-gen">General Pruning (Row)</label><input type="text" class="gh2-num" id="n-gen" inputmode="decimal" autocomplete="off" placeholder="0"></div>
+        <div class="input-group"><label for="n-daun">Pruning Daun (Row)</label><input type="text" class="gh2-num" id="n-daun" inputmode="decimal" autocomplete="off" placeholder="0"></div>
+        <div class="input-group"><label for="n-sulur">Pruning Sulur (Row)</label><input type="text" class="gh2-num" id="n-sulur" inputmode="decimal" autocomplete="off" placeholder="0"></div>
+        <div class="input-group"><label for="n-tunas">Pruning Tunas Air (Row)</label><input type="text" class="gh2-num" id="n-tunas" inputmode="decimal" autocomplete="off" placeholder="0"></div>
+        <div class="input-group"><label for="n-cupat">Pruning Cupat (Row)</label><input type="text" class="gh2-num" id="n-cupat" inputmode="decimal" autocomplete="off" placeholder="0"></div>
+        <div class="input-group"><label for="n-seleksi">Seleksi Bunga dan Buah (Row)</label><input type="text" class="gh2-num" id="n-seleksi" inputmode="decimal" autocomplete="off" placeholder="0"></div>
+      </div>
+      <div class="input-group"><label for="n-panen">Panen (Row)</label><input type="text" class="gh2-num" id="n-panen" inputmode="decimal" autocomplete="off" placeholder="0"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Ada kegiatan hari ini?</div>
+      <div class="gh2-toggles">
+        <label class="gh2-toggle"><input type="checkbox" id="t-foliar"> Foliar</label>
+        <label class="gh2-toggle"><input type="checkbox" id="t-pest"> Spray Pestisida</label>
+      </div>
+    </div>
+
+    <div class="card gh2-sec" id="sec-foliar" hidden>
+      <div class="card-title">Kegiatan Foliar</div>
+      <div class="input-group"><label class="required" for="fo-bay">Bay</label><input type="text" id="fo-bay" placeholder="mis. 1-11 atau 11" autocomplete="off"></div>
+      <div class="row-2">
+        <div class="input-group"><label class="required" for="fo-b1">Nama Bahan 1</label><input type="text" id="fo-b1" autocomplete="off"></div>
+        <div class="input-group"><label class="required" for="fo-d1">Dosis 1 (ml/gr/L)</label><input type="text" id="fo-d1" placeholder="mis. 300 gr" autocomplete="off"></div>
+        <div class="input-group"><label for="fo-b2">Nama Bahan 2</label><input type="text" id="fo-b2" placeholder="Opsional" autocomplete="off"></div>
+        <div class="input-group"><label for="fo-d2">Dosis 2 (ml/gr/L)</label><input type="text" id="fo-d2" placeholder="Opsional" autocomplete="off"></div>
+      </div>
+      <div class="input-group"><label class="required" for="fo-air">Jumlah Air yang Digunakan (L)</label><input type="text" class="gh2-num" id="fo-air" inputmode="decimal" autocomplete="off" placeholder="mis. 300"></div>
+    </div>
+
+    <div class="card gh2-sec" id="sec-pest" hidden>
+      <div class="card-title">Kegiatan Spray Pestisida</div>
+      <div class="input-group"><label class="required" for="pe-bay">Bay</label><input type="text" id="pe-bay" placeholder="mis. 1-11 atau 11" autocomplete="off"></div>
+      <div class="row-2">
+        <div class="input-group"><label class="required" for="pe-b1">Nama Bahan 1</label><input type="text" id="pe-b1" autocomplete="off"></div>
+        <div class="input-group"><label class="required" for="pe-d1">Dosis 1 (ml/gr/L)</label><input type="text" id="pe-d1" placeholder="mis. 150 ml" autocomplete="off"></div>
+        <div class="input-group"><label for="pe-b2">Nama Bahan 2</label><input type="text" id="pe-b2" placeholder="Opsional" autocomplete="off"></div>
+        <div class="input-group"><label for="pe-d2">Dosis 2 (ml/gr/L)</label><input type="text" id="pe-d2" placeholder="Opsional" autocomplete="off"></div>
+      </div>
+      <div class="input-group"><label class="required" for="pe-air">Jumlah Air yang Digunakan (L)</label><input type="text" class="gh2-num" id="pe-air" inputmode="decimal" autocomplete="off" placeholder="mis. 300"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Kegiatan Tambahan dan Kendala</div>
+      <div class="input-group"><label for="f-lain">Kegiatan Lain-lain</label><textarea id="f-lain" placeholder="mis. Sanitasi, patroli sulur, cek tanaman"></textarea></div>
+      <div class="input-group"><label for="f-kendala">Kendala</label><textarea id="f-kendala" placeholder="Tidak ada"></textarea></div>
+    </div>
+
+    <div class="btn-group save-bar">
+      <button type="button" class="btn btn-primary" id="btn-kirim">Kirim</button>
+      <button type="button" class="btn btn-secondary" id="btn-reset">Reset Form</button>
+    </div>
+
+    <div class="card" style="margin-top:1.2rem">
+      <div class="card-title">Riwayat kirim di HP ini</div>
+      <div id="gh2-hist"><p class="gh2-hint" style="margin:0">Belum ada.</p></div>
+      <div class="gh2-hist-actions">
+        <button type="button" class="btn btn-sm btn-secondary" id="btn-resend" hidden>Kirim ulang yang menunggu</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script src="./config.js"></script>
+<script src="./app.js"></script>
+</body>
+</html>

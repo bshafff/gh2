@@ -1,0 +1,18 @@
+/* Tambahan khusus form grower GH 2 (style dasar dari style.css) */
+.gh2-hint { font-size: .8rem; color: var(--muted); margin: -.35rem 0 .9rem; }
+.gh2-toggles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .5rem .75rem; }
+.gh2-toggle { display: flex; align-items: center; gap: .6rem; min-height: 46px; padding: 0 .8rem; border-radius: 12px; background: var(--leaf-wash); border: 1.5px solid var(--line-2); font-weight: 700; font-size: .9rem; cursor: pointer; }
+.gh2-toggle input { width: 20px; height: 20px; flex: none; accent-color: var(--leaf); }
+.gh2-toggle:has(input:checked) { background: var(--leaf-soft); border-color: var(--leaf); }
+.gh2-sec[hidden] { display: none; }
+.gh2-banner { margin-bottom: .9rem; padding: .7rem .9rem; border-radius: 12px; background: var(--amber-soft); border: 1px solid #f0dca0; color: #7a5200; font-size: .85rem; font-weight: 600; }
+.gh2-banner[hidden] { display: none; }
+.gh2-hist-item { display: flex; align-items: center; gap: .6rem; padding: .6rem 0; border-bottom: 1px solid var(--line); font-size: .85rem; }
+.gh2-hist-item:last-child { border-bottom: 0; }
+.gh2-hist-main { flex: 1; min-width: 0; }
+.gh2-hist-main b { display: block; }
+.gh2-hist-main span { color: var(--muted); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.badge.ok { background: var(--ok-soft); color: #166534; }
+.badge.wait { background: #fdf0c8; color: #7a5200; }
+.badge.err { background: var(--berry-soft); color: #9b1c2e; }
+.gh2-hist-actions { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .75rem; }
