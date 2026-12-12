@@ -1,5 +1,5 @@
 {
-  "version": "2.0.2",
+  "version": "2.1.0",
   "released": "2026-12-12",
-  "notes": "Diterima dan Selisih GH 2 ditandai sebagai estimasi."
+  "notes": "Tampilan disamakan dengan PWA Lebah: navigasi bawah dan menu Pengaturan."
 }
