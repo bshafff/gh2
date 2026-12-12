@@ -1,4 +1,4 @@
-const CACHE_NAME = 'awb-gh2-v5';
+const CACHE_NAME = 'awb-gh2-v6';
 const BASE_CACHE = [
   './',
   './index.html',
