@@ -50,6 +50,7 @@
       let timer;
       const cleanup = function () { clearTimeout(timer); delete window[cb]; script.remove(); };
       window[cb] = function (data) { cleanup(); resolve(data); };
+      script.onload = function () { setTimeout(function () { if (window[cb]) { cleanup(); reject(new Error('Server Processing tidak membalas format GH 2 (cek action pullGh2 di Code.gs Processing).')); } }, 0); };
       script.onerror = function () { cleanup(); reject(new Error('Gagal menghubungi server Processing.')); };
       const query = new URLSearchParams(Object.assign({}, params, { callback: cb, key: CFG.PROCESSING_API_KEY })).toString();
       script.src = CFG.PROCESSING_URL + (CFG.PROCESSING_URL.includes('?') ? '&' : '?') + query;
@@ -65,7 +66,11 @@
     // Pakai cache kalau masih segar dan tidak dipaksa refresh
     if (!force && cacheAge() < CACHE_TTL) {
       const cached = loadCache();
-      if (cached) { renderAll(cached); return; }
+      if (cached) {
+        renderAll(cached);
+        if (statusEl) { statusEl.textContent = '✓ Data tersimpan (tekan Refresh untuk terbaru)'; statusEl.className = 'proc-status ok'; }
+        return;
+      }
     }
 
     if (btn) { btn.disabled = true; btn.textContent = '⟳ Memuat...'; }
@@ -89,11 +94,12 @@
         if (statusEl) { statusEl.textContent = '⚠ Offline — menampilkan data terakhir'; statusEl.className = 'proc-status warn'; }
       } else {
         if (statusEl) { statusEl.textContent = '✗ ' + err.message; statusEl.className = 'proc-status err'; }
-        const box = $('proc-content');
+        const box = $('proc-table');
+        $('proc-content').classList.add('empty');
         if (box) box.innerHTML = '<p class="gh2-hint">Gagal memuat data. Periksa koneksi lalu tekan Refresh.</p>';
       }
     } finally {
-      if (btn) { btn.disabled = false; btn.textContent = '🔄 Refresh Data'; }
+      if (btn) { btn.disabled = false; btn.textContent = 'Refresh'; }
     }
   }
 
@@ -157,6 +163,7 @@
 
   // ===== RENDER =====
   function renderAll(data) {
+    $('proc-content').classList.toggle('empty', !((data && data.panen) || []).length);
     const agg = aggregate(data);
     renderKpi(agg);
     renderCharts(agg.rows);
@@ -173,8 +180,8 @@
       '<div class="kpi-card"><div class="kpi-label">Panen 7 Hari</div><div class="kpi-value">' + kg(s.panen) + '</div></div>' +
       '<div class="kpi-card"><div class="kpi-label">Reject 7 Hari</div><div class="kpi-value" style="color:' + (rr > 5 ? '#dc2626' : '#16a34a') + ';">' + kg(s.reject) + ' <small>(' + rr + '%)</small></div></div>' +
       '<div class="kpi-card"><div class="kpi-label">Kirim 7 Hari</div><div class="kpi-value">' + kg(s.kirim) + '</div></div>' +
-      '<div class="kpi-card"><div class="kpi-label">Diterima 7 Hari</div><div class="kpi-value">' + kg(s.terima) + '</div></div>' +
-      '<div class="kpi-card"><div class="kpi-label">Selisih (Kirim-Terima)</div><div class="kpi-value" style="color:' + (s.kirim - s.terima > 0.5 ? '#dc2626' : '#16a34a') + ';">' + kg(s.kirim - s.terima) + '</div></div>' +
+      '<div class="kpi-card"><div class="kpi-label">Diterima 7 Hari (estimasi)</div><div class="kpi-value">' + kg(s.terima) + '</div></div>' +
+      '<div class="kpi-card"><div class="kpi-label">Selisih (estimasi)</div><div class="kpi-value" style="color:' + (s.kirim - s.terima > 0.5 ? '#dc2626' : '#16a34a') + ';">' + kg(s.kirim - s.terima) + '</div></div>' +
       '</div>';
   }
 
@@ -194,7 +201,7 @@
           datasets: [
             { label: 'Panen (kg)', data: chartRows.map(function (r) { return r.panenKg; }), borderColor: '#16a34a', backgroundColor: 'rgba(22,163,74,0.1)', fill: true, tension: 0.3 },
             { label: 'Kirim (kg)', data: chartRows.map(function (r) { return r.kirimKg; }), borderColor: '#2563eb', backgroundColor: 'rgba(37,99,235,0.1)', fill: true, tension: 0.3 },
-            { label: 'Diterima (kg)', data: chartRows.map(function (r) { return r.terimaKg; }), borderColor: '#9333ea', backgroundColor: 'rgba(147,51,234,0.1)', fill: true, tension: 0.3 }
+            { label: 'Diterima, estimasi (kg)', data: chartRows.map(function (r) { return r.terimaKg; }), borderColor: '#9333ea', backgroundColor: 'rgba(147,51,234,0.1)', fill: true, tension: 0.3 }
           ]
         },
         options: {
@@ -237,6 +244,7 @@
 
   function renderTable(rows) {
     const box = $('proc-table');
+        $('proc-content').classList.add('empty');
     if (!box) return;
     if (!rows.length) {
       box.innerHTML = '<p class="gh2-hint">Belum ada data.</p>';
@@ -244,7 +252,7 @@
     }
     let html = '<div class="proc-table-wrap"><table class="recap-table"><thead><tr>' +
       '<th>Tanggal</th><th class="text-right">Panen</th><th class="text-right">Reject</th><th class="text-right">Rate</th>' +
-      '<th class="text-right">Kirim</th><th class="text-right">Diterima</th><th class="text-right">Selisih</th>' +
+      '<th class="text-right">Kirim</th><th class="text-right">Diterima (est.)</th><th class="text-right">Selisih (est.)</th>' +
       '</tr></thead><tbody>';
     rows.slice(0, 20).forEach(function (r) {
       const selColor = r.selisih > 0.5 ? '#dc2626' : (r.selisih < -0.5 ? '#2563eb' : '#16a34a');
