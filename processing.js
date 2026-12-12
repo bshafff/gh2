@@ -108,8 +108,9 @@
   const blnNama = ym => BLN[Number(ym.slice(5, 7)) - 1] + ' ' + ym.slice(0, 4);
   const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const HARI = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
-  const sel = { bulan: null, unit: 'minggu', batas: 'bulan', data: 'both', rUnit: 'hari', rMetric: 'pct', rTypes: ['total'] };
-  const RJ = [['rk_poli', 'Polinasi'], ['rk_crack', 'Cracking'], ['rk_hpt', 'HPT'], ['rk_overripe', 'Overripe'], ['rk_bruise', 'Bruise'], ['rk_kuning', 'Buah Kuning'], ['rk_frozen', 'Frozen'], ['rk_albino', 'Albino']];
+  const sel = { bulan: null, unit: 'minggu', batas: 'bulan', data: 'both', rUnit: 'hari', rMetric: 'pct', rScope: 'gabungan', rTypes: ['total'] };
+  const RJ_URUT = ['poli', 'crack', 'hpt', 'bruise', 'overripe', 'kuning', 'frozen', 'albino'];
+  const RJ_LABEL = { poli: 'Polinasi', crack: 'Cracking', hpt: 'HPT', bruise: 'Bruise', overripe: 'Overripe', kuning: 'Buah Kuning', frozen: 'Frozen', albino: 'Albino' };
   const RJ_WARNA = ['#dc2626', '#2563eb', '#d4a017', '#65a30d'];
   let last = null;
 
@@ -211,18 +212,25 @@
     };
     html += (sel.unit === 'hari' ? '<div class="rj-scroll"><div class="chart-container" style="min-width:' + Math.max(300, list.length * 30) + 'px"><canvas id="chart-sebar"></canvas></div></div>' : '<div class="chart-container"><canvas id="chart-sebar"></canvas></div>') +
       (sel.data === 'both' ? '<p class="gh2-hint proc-note">Tiap sel: atas = panen, bawah (biru) = kirim. Satuan kg.</p>' : '<p class="gh2-hint proc-note">Satuan kg.</p>') +
-      '<p class="gh2-hint proc-note">Rej % = reject dibanding total panen. g/tan = gram panen per tanaman pada periode itu.</p>' +
+      '<p class="gh2-hint proc-note">Kolom Reject dan Rej % = reject kebun dibanding total panen. g/tan = gram panen per tanaman pada periode itu.</p>' +
       tabel(['Periode', 'Hatsu', 'A', 'B', 'Reject', 'Total', 'Rej %', 'g/tan'], list.map(t => baris(t.label, t)).concat([baris('<b>Total</b>', sum, usedRows)]));
 
 
     // ===== Tren Reject =====
-    const tersedia = [['total', 'Total Keseluruhan']].concat(RJ.filter(j => rows.some(r => num(r[j[0]]) > 0)));
-    const lain = new Set();
-    rows.forEach(r => Object.keys(r).forEach(k => { if (k.indexOf('rk_') === 0 && num(r[k]) > 0 && !RJ.some(j => j[0] === k)) lain.add(k); }));
-    lain.forEach(k => tersedia.push([k, k.slice(3).replace(/_/g, ' ').replace(/^./, c => c.toUpperCase())]));
+    // rk_* = reject kebun, rp_* = reject prosesing (dari Code.gs Processing)
+    const pre = sel.rScope === 'kebun' ? ['rk_'] : sel.rScope === 'prosesing' ? ['rp_'] : ['rk_', 'rp_'];
+    const sufSet = new Set();
+    rows.forEach(r => Object.keys(r).forEach(k => pre.forEach(p => { if (k.indexOf(p) === 0) sufSet.add(k.slice(p.length)); })));
+    const sufs = [...sufSet].sort((x, y) => {
+      const ix = RJ_URUT.indexOf(x), iy = RJ_URUT.indexOf(y);
+      return (ix < 0 ? 99 : ix) - (iy < 0 ? 99 : iy) || x.localeCompare(y);
+    });
+    const sumSuf = (r, sf) => pre.reduce((t, p) => t + num(r[p + sf]), 0);
+    const tersedia = [['total', 'Total Keseluruhan']].concat(sufs.filter(sf => rows.some(r => sumSuf(r, sf) > 0))
+      .map(sf => [sf, RJ_LABEL[sf] || sf.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase())]));
     sel.rTypes = sel.rTypes.filter(k => tersedia.some(t => t[0] === k));
     if (!sel.rTypes.length) sel.rTypes = ['total'];
-    const rv = (r, k) => (k === 'total' ? vals(r).p[3] : num(r[k]));
+    const rv = (r, k) => (k === 'total' ? sufs.reduce((t, sf) => t + sumSuf(r, sf), 0) : sumSuf(r, k));
     const rPer = new Map();
     (sel.rUnit === 'bulan' ? rows : dipilih).forEach(r => {
       const pr = periodOf(r.tgl, sel.rUnit);
@@ -232,7 +240,8 @@
       tersedia.forEach(j => { t.kg[j[0]] = (t.kg[j[0]] || 0) + rv(r, j[0]); });
     });
     const rList = [...rPer.keys()].sort().map(k => rPer.get(k));
-    html += '<h3 class="proc-h">Tren Reject</h3><div class="row-2">' +
+    html += '<h3 class="proc-h">Tren Reject</h3>' +
+      select('f-rscope', 'Data reject', [['gabungan', 'Gabungan (kebun + prosesing)'], ['kebun', 'Reject kebun saja'], ['prosesing', 'Reject prosesing saja']], sel.rScope) + '<div class="row-2">' +
       select('f-runit', 'Tampilan', [['hari', 'Per hari'], ['minggu', 'Per minggu'], ['bulan', 'Per bulan']], sel.rUnit) +
       select('f-rmetric', 'Satuan', [['pct', 'Persen dari panen (%)'], ['kg', 'Kilogram (kg)']], sel.rMetric) + '</div>' +
       '<p class="gh2-hint" id="rj-hint">Pilih jenis reject (maksimal 4 agar grafik tidak berantakan).</p><div class="gh2-toggles">' +
@@ -245,9 +254,9 @@
     html += '<p class="gh2-hint proc-note">Diterima Hyoshii (estimasi), ' + (sel.bulan === 'all' ? 'semua bulan' : blnNama(sel.bulan)) + ': <b>' + fmt(terima, 1) + ' kg</b></p>';
     box.innerHTML = html;
 
-    [['f-bulan', 'bulan'], ['f-unit', 'unit'], ['f-data', 'data'], ['f-batas', 'batas'], ['f-runit', 'rUnit'], ['f-rmetric', 'rMetric']].forEach(f => {
+    [['f-bulan', 'bulan'], ['f-unit', 'unit'], ['f-data', 'data'], ['f-batas', 'batas'], ['f-runit', 'rUnit'], ['f-rmetric', 'rMetric'], ['f-rscope', 'rScope']].forEach(f => {
       const el = $(f[0]);
-      if (el) el.addEventListener('change', () => { sel[f[1]] = el.value; renderAll(last); });
+      if (el) el.addEventListener('change', () => { sel[f[1]] = el.value; if (f[1] === 'rScope') sel.rTypes = ['total']; renderAll(last); });
     });
 
     box.querySelectorAll('[data-rj]').forEach(el => el.addEventListener('change', () => {

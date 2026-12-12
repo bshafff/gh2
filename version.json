@@ -1,5 +1,5 @@
 {
-  "version": "2.4.0",
+  "version": "2.4.1",
   "released": "2026-12-12",
-  "notes": "Riwayat berhalaman, panen per hari + g/tanaman, tren reject."
+  "notes": "Tren reject: pilih kebun, prosesing, atau gabungan."
 }
