@@ -139,19 +139,39 @@
     <div class="btn-group save-bar">
       <button type="button" class="btn btn-primary" id="btn-kirim">Kirim</button>
       <button type="button" class="btn btn-secondary" id="btn-reset">Reset Form</button>
+      <button type="button" class="btn btn-primary" id="btn-save-edit" hidden>Simpan perubahan</button>
+      <button type="button" class="btn btn-secondary" id="btn-cancel-edit" hidden>Batal</button>
     </div>
 
     </div>
 
     <div class="tab-content" id="tab-riwayat">
     <div class="card">
-      <div class="card-title">Riwayat kirim di HP ini</div>
+      <div class="card-title">Kiriman dari HP ini</div>
       <div id="gh2-hist"><p class="gh2-hint" style="margin:0">Belum ada.</p></div>
       <div class="gh2-hist-actions">
         <button type="button" class="btn btn-sm btn-secondary" id="btn-resend" hidden>Kirim ulang yang menunggu</button>
       </div>
     </div>
 
+      <div class="card">
+        <div class="card-title rw-head"><span>Semua data di Spreadsheet</span><button type="button" class="btn btn-sm" id="rw-load">Muat ulang</button></div>
+        <div class="row-2">
+          <div class="input-group"><label for="rw-nama">Nama</label><select id="rw-nama"><option value="">Semua</option></select></div>
+          <div class="input-group"><label for="rw-bulan">Bulan</label><input type="month" id="rw-bulan"></div>
+        </div>
+        <p class="gh2-hint" id="rw-status"></p>
+        <div id="rw-list"></div>
+        <button type="button" class="btn btn-sm" id="rw-more" hidden>Tampilkan lagi</button>
+      </div>
+
+      <details class="card">
+        <summary class="card-title">Impor data lama</summary>
+        <p class="gh2-hint">Kolomnya sama dengan spreadsheet respon. Salin barisnya (boleh dengan judul kolom) lalu tempel, atau pilih file CSV. Data yang sudah ada dilewati.</p>
+        <div class="input-group"><label for="im-text">Tempel di sini</label><textarea id="im-text"></textarea></div>
+        <div class="input-group"><label for="im-file">Atau file CSV / TSV</label><input type="file" id="im-file" accept=".csv,.tsv,.txt"></div>
+        <button type="button" class="btn btn-primary" id="im-go">Impor</button>
+      </details>
     </div>
 
     <div class="tab-content" id="tab-data">
@@ -186,6 +206,7 @@
 <script src="./config.js"></script>
 <script src="./app.js"></script>
 <script src="./processing.js"></script>
+<script src="./riwayat.js"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
