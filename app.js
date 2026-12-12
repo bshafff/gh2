@@ -241,7 +241,7 @@
     const box = $('gh2-hist');
     const rows = hist.slice(0, 10);
     box.innerHTML = rows.length ? rows.map(h => {
-      const b = h.status === 'sent' ? '<span class="badge ok">Terkirim</span>' : h.status === 'error' ? '<span class="badge err">Gagal</span> : '<span class="badge wait">Menunggu</span>';
+      const b = h.status === 'sent' ? '<span class="badge ok">Terkirim</span>' : h.status === 'error' ? '<span class="badge err">Gagal</span>' : '<span class="badge wait">Menunggu</span>';
       return '<div class="gh2-hist-item"><div class="gh2-hist-main"><b>' + esc(fmtTgl(h.entry.tanggal)) + ' · ' + esc(h.entry.nama) + '</b><span>' + esc(h.status === 'error' && h.err ? h.err : summaryOf(h.entry)) + '</span></div>' + b + '</div>';
     }).join('') : '<p class="gh2-hint" style="margin:0">Belum ada.</p>';
   }
@@ -297,7 +297,7 @@
     const list = fields(), i = list.indexOf(t);
     e.preventDefault();
     const nxt = list[i + dir];
-    if (nxt) { nxt.focus(); if (nxt.select && nxt.type !== 'date') { try { nxt.select(); } catch (er) { /* abaikan */ } }
+    if (nxt) { nxt.focus(); if (nxt.select && nxt.type !== 'date') { try { nxt.select(); } catch (er) { /* abaikan */ } } }
     else t.blur();
   });
   document.addEventListener('focusin', e => {
