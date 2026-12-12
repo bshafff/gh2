@@ -42,14 +42,29 @@
 <header class="app-header" id="app-header">
   <img class="brand-logo" src="./logo-awb.png" alt="Agri Wangi Berry">
   <h1>Kegiatan Grower GH 2</h1>
-  <small id="app-version-label" style="opacity:0.6;font-size:0.7rem;"></small>
   <div id="sync-dot" class="auth-status" role="status" aria-label="Status kirim"></div>
+  <button type="button" id="menuBtn" class="icon-btn" aria-label="Pengaturan"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
 </header>
+
+<div id="settings-sheet" class="sheet">
+  <div class="sheet-backdrop" data-close></div>
+  <div class="sheet-panel" role="dialog" aria-label="Pengaturan">
+    <div class="sheet-grab"></div>
+    <h2 class="sheet-title">Pengaturan</h2>
+    <p class="sheet-status" id="net-status"></p>
+    <div class="sheet-actions">
+      <button type="button" class="btn" id="btn-pull">Muat data dari Sheet</button>
+      <button type="button" class="btn" id="btn-update">Update aplikasi</button>
+    </div>
+    <div class="sheet-foot" id="app-version-label"></div>
+  </div>
+</div>
 
 <div class="container" id="app-container">
   <div class="view active" id="gh2">
 
     <div class="gh2-banner" id="gh2-banner" hidden></div>
+    <div class="tab-content active" id="tab-isi">
 
     <div class="card">
       <div class="card-title">Identitas</div>
@@ -126,7 +141,10 @@
       <button type="button" class="btn btn-secondary" id="btn-reset">Reset Form</button>
     </div>
 
-    <div class="card" style="margin-top:1.2rem">
+    </div>
+
+    <div class="tab-content" id="tab-riwayat">
+    <div class="card">
       <div class="card-title">Riwayat kirim di HP ini</div>
       <div id="gh2-hist"><p class="gh2-hint" style="margin:0">Belum ada.</p></div>
       <div class="gh2-hist-actions">
@@ -134,6 +152,9 @@
       </div>
     </div>
 
+    </div>
+
+    <div class="tab-content" id="tab-data">
     <!-- ===== SECTION BARU: DATA PROCESSING GH 2 ===== -->
     <div class="card proc-section">
       <div class="card-title" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
@@ -150,7 +171,14 @@
     </div>
 
   </div>
+  </div>
 </div>
+
+<nav class="bottom-nav" aria-label="Navigasi utama">
+  <button type="button" class="bn-item active" data-tab="tab-isi"><span class="bn-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h4"/></svg></span>Kegiatan</button>
+  <button type="button" class="bn-item" data-tab="tab-riwayat"><span class="bn-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg></span>Riwayat</button>
+  <button type="button" class="bn-item" data-tab="tab-data"><span class="bn-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>Data Panen</button>
+</nav>
 
 <div id="toast" class="toast"></div>
 
@@ -158,5 +186,38 @@
 <script src="./config.js"></script>
 <script src="./app.js"></script>
 <script src="./processing.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var sheet = $('settings-sheet');
+  document.querySelectorAll('.bn-item').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('.bn-item').forEach(function (x) { x.classList.toggle('active', x === b); });
+      document.querySelectorAll('.tab-content').forEach(function (t) { t.classList.toggle('active', t.id === b.dataset.tab); });
+      window.scrollTo(0, 0);
+    });
+  });
+  $('menuBtn').addEventListener('click', function () {
+    $('net-status').textContent = navigator.onLine ? 'Online' : 'Offline';
+    sheet.classList.add('show');
+  });
+  sheet.querySelector('[data-close]').addEventListener('click', function () { sheet.classList.remove('show'); });
+  $('btn-pull').addEventListener('click', function () {
+    sheet.classList.remove('show');
+    document.querySelector('[data-tab="tab-data"]').click();
+    $('btn-refresh-proc').click();
+  });
+  $('btn-update').addEventListener('click', async function () {
+    if (!navigator.onLine) { $('net-status').textContent = 'Offline, update butuh internet'; return; }
+    try {
+      var regs = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistrations() : [];
+      await Promise.all(regs.map(function (r) { return r.unregister(); }));
+      if (window.caches) await Promise.all((await caches.keys()).filter(function (k) { return k.indexOf('awb-gh2-') === 0; }).map(function (k) { return caches.delete(k); }));
+      localStorage.removeItem('gh2_app_version_v1');
+    } catch (e) {}
+    location.reload();
+  });
+})();
+</script>
 </body>
 </html>
