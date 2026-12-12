@@ -1,5 +1,5 @@
 {
-  "version": "2.0.0",
+  "version": "2.0.2",
   "released": "2026-12-12",
-  "notes": "Tambah modul Data Processing: grafik tren panen/kirim/diterima, reject rate, tabel detail per tanggal."
+  "notes": "Diterima dan Selisih GH 2 ditandai sebagai estimasi."
 }
