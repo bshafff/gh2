@@ -312,8 +312,7 @@
     const sel = $('f-nama');
     (CFG.NAMA || []).forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); });
     $('f-tgl').value = todayLocal();
-    const last = load(K_NAMA, '');
-    if (last && (CFG.NAMA || []).indexOf(last) > -1) { sel.value = last; onNamaChange(); }
+    sel.value = ''; $('f-email').value = '';
     sel.addEventListener('change', onNamaChange);
     $('t-foliar').addEventListener('change', toggleSections);
     $('t-pest').addEventListener('change', toggleSections);
