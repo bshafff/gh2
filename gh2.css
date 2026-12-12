@@ -44,3 +44,7 @@
 @media (min-width: 900px) {
   .bottom-nav { left: 50%; right: auto; transform: translateX(-50%); width: 560px; bottom: 14px; height: 64px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 99px; box-shadow: var(--shadow-2); }
 }
+.proc-h { margin: 16px 0 8px; font-size: .95rem; }
+.proc-note { margin: 8px 0; }
+#proc-content td:first-child { white-space: normal; }
+#proc-content .v-k { color: var(--blue); }
