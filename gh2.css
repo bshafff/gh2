@@ -16,3 +16,14 @@
 .badge.wait { background: #fdf0c8; color: #7a5200; }
 .badge.err { background: var(--berry-soft); color: #9b1c2e; }
 .gh2-hist-actions { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .75rem; }
+
+/* Baris pruning ringkas: label kiri, angka kanan */
+.gh2-rows .row-2 { display: block; }
+.card.gh2-rows .input-group { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; margin: 0; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.card.gh2-rows .input-group:last-child { border-bottom: 0; }
+.card.gh2-rows .input-group label { margin: 0; flex: 1; }
+.card.gh2-rows .input-group input.gh2-num { width: 88px; flex: none; text-align: center; }
+.gh2-toggles { grid-template-columns: 1fr 1fr; }
+#app-version-label { flex: none; color: var(--muted); }
+#proc-content .kpi-grid { grid-template-columns: 1fr 1fr; }
+#proc-content.empty .chart-container { display: none; }
