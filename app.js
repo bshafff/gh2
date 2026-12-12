@@ -333,6 +333,6 @@
       }).catch(err => console.warn('SW gagal:', err));
     }
   }
-  window.GH2 = { readForm, validate, flush, getHist, init };
+  window.GH2 = { clear: clearActivity, readForm, validate, flush, getHist, init };
   document.addEventListener('DOMContentLoaded', init);
 })();
