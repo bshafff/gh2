@@ -1,6 +1,6 @@
 // Isi SCRIPT_URL setelah Apps Script (Code.gs) di-deploy sebagai Web app.
 window.GH2_CONFIG = {
-  SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbylxY6uIx_PG2hYlonrjXvsOrqjSiHpTPvg7XOTuhvTTxsUYoTrlgioYVivOqU6RDePfQ/exec',
+  SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbyhuo8fiiuYTVi8pEl05TBAzif3YYJQ9C9K5CUzkO3G30RkHDXWRSNHB2gahJJurfiBgw/exec',
   API_KEY: 'AWB_GH2_2026',
 
   // ===== TAMBAHAN: KONEKSI KE PWA PROCESSING =====
