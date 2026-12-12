@@ -1,4 +1,4 @@
-const CACHE_NAME = 'awb-gh2-v3';
+const CACHE_NAME = 'awb-gh2-v5';
 const BASE_CACHE = [
   './',
   './index.html',
@@ -36,7 +36,7 @@ self.addEventListener('activate', e => {
     caches.keys().then(keys =>
       Promise.all(
         keys
-          .filter(k => k !== CACHE_NAME && !k.startsWith('awb-gh2-v'))
+          .filter(k => k !== CACHE_NAME && k.startsWith('awb-gh2-v'))
           .map(k => caches.delete(k))
       )
     ).then(() => self.clients.claim())
