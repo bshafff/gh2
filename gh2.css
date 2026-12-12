@@ -27,3 +27,17 @@
 #app-version-label { flex: none; color: var(--muted); }
 #proc-content .kpi-grid { grid-template-columns: 1fr 1fr; }
 #proc-content.empty .chart-container { display: none; }
+
+/* ---------- Gaya navigasi (sama dengan PWA Lebah) ---------- */
+.container { max-width: 640px; margin: 0 auto; padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+.bottom-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 90; display: flex; justify-content: space-around; height: calc(64px + env(safe-area-inset-bottom)); padding: 6px 6px env(safe-area-inset-bottom); background: rgba(255,255,255,.96); border-top: 1px solid var(--line); }
+.bn-item { flex: 1; max-width: 110px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 0; border-radius: 12px; background: none; color: var(--muted); font: 600 .68rem var(--font); cursor: pointer; }
+.bn-item svg { width: 24px; height: 24px; }
+.bn-item.active { color: var(--leaf-deep); font-weight: 800; }
+.bn-item.active .bn-pill { background: var(--leaf-soft); }
+.bn-pill { width: 52px; height: 30px; border-radius: 99px; display: grid; place-items: center; }
+#toast { top: auto; bottom: calc(76px + env(safe-area-inset-bottom)); }
+#toast.toast-success { background: var(--surface); color: var(--ink); border-left: 5px solid var(--ok); }
+#toast.toast-error { background: var(--surface); color: var(--ink); border-left: 5px solid var(--berry); }
