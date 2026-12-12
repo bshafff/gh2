@@ -8,8 +8,8 @@
  * Set zona waktu: Project Settings > Time zone = (GMT+07:00) Jakarta.
  */
 const CFG = {
-  SPREADSHEET_ID: '1ROMNs2j7OXLUCm_IL9PVXuywRP3a0DpX6hM0WSKav5w',
-  SHEET_GID: 241179892,            // gid tab respon (angka setelah gid= di URL sheet)
+  SPREADSHEET_ID: '1nogjF_Y8gvZfxktbj4XZkhCZ5Kge7NHUIhCKAHn-AR8',
+  SHEET_GID: 0,                    // gid tab respon (angka setelah gid= di URL sheet)
   API_KEY: 'AWB_GH2_2026',         // harus sama dengan config.js
   IDS_SHEET: '_PWA_IDS',           // tab tersembunyi untuk mencegah data ganda saat kirim ulang
   LOCK_MS: 30000
@@ -47,6 +47,9 @@ function doPost(e) {
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     if (body.key !== CFG.API_KEY) return out_({ ok: false, error: 'Unauthorized' });
     ensureHeader_(sheet_().sh);
+    if (body.action === 'list') return out_(list_());
+    if (body.action === 'update') return out_(update_(body));
+    if (body.action === 'import') return out_(import_(body.rows || []));
     if (body.action !== 'append' || !body.entry) return out_({ ok: false, error: 'Permintaan tidak dikenal' });
     const en = body.entry;
     const bad = check_(en);
@@ -86,6 +89,81 @@ function check_(en) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(en.tanggal || ''))) return 'Tanggal tidak valid';
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(en.email || ''))) return 'Email tidak valid';
   return '';
+}
+
+// ===== RIWAYAT, EDIT, IMPOR =====
+const KEYS = ['ts','email','tanggal','nama','gen','daun','sulur','tunas','cupat','seleksi','panen',
+  'fo_bay','fo_b1','fo_d1','fo_b2','fo_d2','fo_air','pe_bay','pe_b1','pe_d1','pe_b2','pe_d2','pe_air','lain','kendala'];
+const TEXT_COLS = [12, 13, 14, 15, 16, 18, 19, 20, 21, 22, 24, 25];
+
+function sheet_() {
+  const ss = SpreadsheetApp.openById(CFG.SPREADSHEET_ID);
+  const sh = ss.getSheets().filter(function (s) { return s.getSheetId() === CFG.SHEET_GID; })[0];
+  if (!sh) throw new Error('Tab respon tidak ditemukan (cek SHEET_GID)');
+  return { sh: sh, tz: ss.getSpreadsheetTimeZone() };
+}
+// Nilai sel -> teks seragam (tanggal: yyyy-MM-dd, timestamp: dd/MM/yyyy HH:mm:ss)
+function cell_(v, i, tz) {
+  if (v instanceof Date) return Utilities.formatDate(v, tz, i === 2 ? 'yyyy-MM-dd' : 'dd/MM/yyyy HH:mm:ss');
+  let s = String(v === null || v === undefined ? '' : v).trim();
+  if (i === 2) { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(s); if (m) s = m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2); }
+  return s;
+}
+function read_() {
+  const x = sheet_(), last = x.sh.getLastRow();
+  if (last < 2) return [];
+  return x.sh.getRange(2, 1, last - 1, KEYS.length).getValues().map(function (r, n) {
+    const o = { row: n + 2 };
+    r.forEach(function (v, i) { o[KEYS[i]] = cell_(v, i, x.tz); });
+    return o;
+  }).filter(function (o) { return o.nama; });
+}
+function list_() { return { ok: true, rows: read_() }; }
+
+function write_(sh, r, rows) {
+  TEXT_COLS.forEach(function (c) { sh.getRange(r, c, rows.length, 1).setNumberFormat('@'); });
+  sh.getRange(r, 1, rows.length, rows[0].length).setValues(rows);
+  sh.getRange(r, 1, rows.length, 1).setNumberFormat('dd/MM/yyyy HH:mm:ss');
+  sh.getRange(r, 3, rows.length, 1).setNumberFormat('dd/MM/yyyy');
+}
+
+function update_(body) {
+  const en = body.entry || {}, bad = check_(en);
+  if (bad) return { ok: false, error: bad };
+  const x = sheet_(), r = Number(body.row);
+  if (!(r >= 2 && r <= x.sh.getLastRow())) return { ok: false, error: 'Baris tidak ditemukan' };
+  const lama = x.sh.getRange(r, 1, 1, 4).getValues()[0];
+  // pastikan baris belum bergeser (sheet disortir / baris dihapus)
+  if (cell_(lama[0], 0, x.tz) !== body.ts || cell_(lama[3], 3, x.tz) !== body.nama) return { ok: false, error: 'Data di Sheet sudah berubah. Muat ulang riwayat.' };
+  const row = buildRow_(en, lama[0]);
+  write_(x.sh, r, [row]);
+  return { ok: true };
+}
+
+// rows: array baris 25 kolom (teks) sesuai template Google Form
+function import_(rows) {
+  const x = sheet_(), ada = {};
+  read_().forEach(function (o) { ada[o.ts + '|' + o.nama.toLowerCase()] = true; });
+  const baru = [];
+  let dilewati = 0;
+  rows.forEach(function (a) {
+    const en = {};
+    KEYS.forEach(function (k, i) { en[k] = String(a[i] || '').trim(); });
+    en.tanggal = cell_(en.tanggal, 2, x.tz);
+    const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?/.exec(en.ts);
+    if (!m || !en.nama || !/^\d{4}-\d{2}-\d{2}$/.test(en.tanggal)) { dilewati++; return; }
+    const ts = new Date(+m[3], m[2] - 1, +m[1], +m[4], +m[5], +(m[6] || 0));
+    const key = Utilities.formatDate(ts, Session.getScriptTimeZone(), 'dd/MM/yyyy HH:mm:ss') + '|' + en.nama.toLowerCase();
+    if (ada[key]) { dilewati++; return; }
+    ada[key] = true;
+    ['gen', 'daun', 'sulur', 'tunas', 'cupat', 'seleksi', 'panen', 'fo_air', 'pe_air'].forEach(function (k) { en[k] = en[k].replace(',', '.'); });
+    const row = buildRow_(en, ts);
+    // angka yang tidak terbaca (mis. "300 L") disimpan apa adanya
+    KEYS.forEach(function (k, i) { if (row[i] === '' && en[k]) row[i] = en[k]; });
+    baru.push(row);
+  });
+  if (baru.length) write_(x.sh, x.sh.getLastRow() + 1, baru);
+  return { ok: true, added: baru.length, skipped: dilewati };
 }
 
 // Urutan kolom = urutan kolom Google Form (25 kolom)

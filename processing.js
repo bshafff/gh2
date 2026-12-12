@@ -20,7 +20,7 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmtTgl = iso => String(iso || '').split('-').reverse().join('/');
   const kg = n => (Number(n) || 0).toFixed(2) + ' Kg';
-  const pct = (a, b) => (b > 0 ? (a / b * 100).toFixed(1) + '%' : '-');
+  const pct = (a, b) => (b > 0 ? (a / b * 100).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%' : '-');
 
   function loadCache() {
     try { return JSON.parse(localStorage.getItem(CACHE_KEY)) || null; } catch (e) { return null; }
@@ -158,8 +158,13 @@
   // ===== RENDER =====
   const select = (id, label, opts, val) => '<div class="input-group"><label for="' + id + '">' + label + '</label><select id="' + id + '">' +
     opts.map(o => '<option value="' + o[0] + '"' + (o[0] === val ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></div>';
-  const tabel = (head, rows) => '<div class="proc-table-wrap"><table><thead><tr>' + head.map((h, i) => '<th' + (i ? ' class="text-right"' : '') + '>' + h + '</th>').join('') +
-    '</tr></thead><tbody>' + rows.map(r => '<tr>' + r.map((c, i) => '<td' + (i ? ' class="text-right"' : '') + '>' + c + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
+  const seg = (id, label, opts, val) => '<div class="pk-field"><div class="pk-label">' + label + '</div><div class="seg" data-seg="' + id + '">' +
+    opts.map(o => '<button type="button" data-v="' + o[0] + '" class="' + (o[0] === val ? 'on' : '') + '">' + o[1] + '</button>').join('') + '</div></div>';
+  const SEGMAP = { 'f-unit': 'unit', 'f-data': 'data', 'f-runit': 'rUnit', 'f-rmetric': 'rMetric' };
+  const kpi = (label, val, sub, cls) => '<div class="pk-kpi ' + (cls || '') + '"><span>' + label + '</span><b>' + val + '</b><em>' + sub + '</em></div>';
+  const ratioCls = r => (r >= 90 ? 'ok' : r >= 75 ? 'mid' : 'low');
+  const TAB_PER = 10;
+  let tabPage = 0;
 
   function renderAll(data) {
     last = data;
@@ -167,31 +172,31 @@
     const rows = ((data && data.panen) || []).filter(r => r.tgl).sort((a, b) => a.tgl.localeCompare(b.tgl));
     if (chartPanen) { chartPanen.destroy(); chartPanen = null; }
     if (chartReject) { chartReject.destroy(); chartReject = null; }
-    if (!rows.length) { box.innerHTML = '<p class="gh2-hint">Belum ada data panen GH 2.</p>'; return; }
+    if (!rows.length) { box.innerHTML = '<div class="card"><p class="gh2-hint" style="margin:0">Belum ada data panen GH 2.</p></div>'; return; }
     const pop = ((data.populasi) || []).filter(x => x.tgl).sort((a, b) => a.tgl.localeCompare(b.tgl));
     const months = [...new Set(rows.map(r => r.tgl.slice(0, 7)))].reverse();
     if (!sel.bulan || (sel.bulan !== 'all' && months.indexOf(sel.bulan) < 0)) sel.bulan = months[0];
     const dipilih = sel.bulan === 'all' ? rows : rows.filter(r => r.tgl.startsWith(sel.bulan));
+    const bulanLabel = sel.bulan === 'all' ? 'semua bulan' : blnNama(sel.bulan);
 
     const now = produktivitas(dipilih, pop), akum = produktivitas(rows, pop);
     const g = v => (pop.length ? fmt(v, 1) : '-');
-    let html = select('f-bulan', 'Bulan', months.map(m => [m, blnNama(m)]).concat([['all', 'Semua bulan']]), sel.bulan) +
-      '<h3 class="proc-h">Produktivitas per Tanaman</h3>' +
-      tabel(['', 'GH 2'], [
-        ['Panen total (kg)', fmt(now.panen, 2)],
-        ['Layak jual: Hatsu + A + B (kg)', fmt(now.layak, 2)],
-        ['Jumlah tanaman (rata-rata)', pop.length ? fmt(now.pop, 0) : '-'],
-        ['<b>Produktivitas (gram/tanaman)</b>', '<b>' + g(now.gpt) + '</b>'],
-        ['Akumulasi seluruh periode (gram/tanaman)', g(akum.gpt)],
-        ['Layak jual, akumulasi (gram/tanaman)', g(akum.gptLayak)]
-      ]) +
-      (pop.length ? '' : '<p class="gh2-hint">Jumlah tanaman GH 2 belum terbaca dari Processing.</p>') +
-      '<h3 class="proc-h">Persebaran Panen &amp; Kirim</h3><div class="row-2">' +
-      select('f-unit', 'Tampilan', [['hari', 'Per hari'], ['minggu', 'Per minggu'], ['bulan', 'Per bulan']], sel.unit) +
-      select('f-data', 'Data', [['both', 'Panen vs Kirim'], ['p', 'Panen'], ['k', 'Kirim']], sel.data) + '</div>' +
-      (sel.unit === 'minggu' ? select('f-batas', 'Batas minggu', [['bulan', 'Dipotong tanggal bulan'], ['senin', 'Senin–Sabtu']], sel.batas) : '');
+    const rejNow = dipilih.reduce((s, r) => s + vals(r).p[3], 0);
+    const hy = (data.hyoshii || []).filter(h => sel.bulan === 'all' || String(h.tgl).startsWith(sel.bulan));
+    const terima = hy.reduce((s, h) => s + num(h.hk_hatsu) + num(h.hk_a11) + num(h.hk_a15) + num(h.hk_reject), 0);
 
-    // Per bulan selalu menampilkan semua bulan
+    // ---- Kartu 1: ringkasan ----
+    let html = '<div class="card">' + select('f-bulan', 'Periode', months.map(m => [m, blnNama(m)]).concat([['all', 'Semua bulan']]), sel.bulan) +
+      '<div class="pk-kpis">' +
+      kpi('Panen total', fmt(now.panen, 1) + '<small> kg</small>', 'Akumulasi ' + fmt(akum.panen, 1) + ' kg') +
+      kpi('Layak jual', fmt(now.layak, 1) + '<small> kg</small>', pct(now.layak, now.panen) + ' dari panen') +
+      kpi('Per tanaman', g(now.gpt) + '<small> g</small>', 'Akumulasi ' + g(akum.gpt) + ' g') +
+      kpi('Reject kebun', pct(rejNow, now.panen), fmt(rejNow, 1) + ' kg', 'k-rej') +
+      '</div>' +
+      (pop.length ? '' : '<p class="gh2-hint" style="margin:.6rem 0 0">Jumlah tanaman GH 2 belum terbaca dari Processing.</p>') +
+      '<p class="gh2-hint" style="margin:.6rem 0 0">Diterima Hyoshii (estimasi), ' + bulanLabel + ': <b>' + fmt(terima, 1) + ' kg</b></p></div>';
+
+    // ---- Agregasi per periode ----
     const per = new Map();
     (sel.unit === 'bulan' ? rows : dipilih).forEach(r => {
       const pr = periodOf(r.tgl), v = vals(r);
@@ -202,21 +207,39 @@
     });
     const list = [...per.keys()].sort().map(k => per.get(k));
     const kinds = sel.data === 'both' ? ['p', 'k'] : [sel.data];
+    const both = kinds.length === 2, hasP = kinds.indexOf('p') >= 0;
     const sum = { p: [0, 0, 0, 0], k: [0, 0, 0, 0] };
     list.forEach(t => kinds.forEach(j => t[j].forEach((x, i) => { sum[j][i] += x; })));
-    const cell = (t, i) => kinds.map(j => '<div class="v-' + j + '">' + fmt(i < 4 ? t[j][i] : total(t[j]), 1) + '</div>').join('');
     const usedRows = [].concat.apply([], list.map(t => t.rows));
-    const baris = (label, t, rws) => {
-      const tp = total(t.p), pr = produktivitas(rws || t.rows, pop);
-      return [label].concat([0, 1, 2, 3, 4].map(i => cell(t, i)), [kinds.indexOf('p') < 0 ? '-' : pct(t.p[3], tp), pop.length && kinds.indexOf('p') >= 0 ? fmt(pr.gpt, 1) : '-']);
+
+    const cell = (t, i) => kinds.map(j => '<div class="' + (j === 'k' && both ? 'v-k' : 'v-p') + '">' + fmt(i < 4 ? t[j][i] : total(t[j]), 1) + '</div>').join('');
+    const rowHtml = (label, t, rws, isTot) => {
+      const tp = total(t.p), tk = total(t.k), pr = produktivitas(rws, pop);
+      const ratio = both && tp > 0 ? tk / tp * 100 : null;
+      return '<tr><th scope="row">' + label + '</th>' +
+        [0, 1, 2, 3, 4].map(i => '<td>' + cell(t, i) + (i === 4 && ratio !== null ? '<span class="rt ' + ratioCls(ratio) + '">' + fmt(ratio, 0) + '% terkirim</span>' : '') + '</td>').join('') +
+        '<td class="rr">' + (hasP ? pct(t.p[3], tp) : '-') + '</td><td class="rr">' + (pop.length && hasP ? fmt(pr.gpt, 1) : '-') + '</td></tr>';
     };
-    html += (sel.unit === 'hari' ? '<div class="rj-scroll"><div class="chart-container" style="min-width:' + Math.max(300, list.length * 30) + 'px"><canvas id="chart-sebar"></canvas></div></div>' : '<div class="chart-container"><canvas id="chart-sebar"></canvas></div>') +
-      (sel.data === 'both' ? '<p class="gh2-hint proc-note">Tiap sel: atas = panen, bawah (biru) = kirim. Satuan kg.</p>' : '<p class="gh2-hint proc-note">Satuan kg.</p>') +
-      '<p class="gh2-hint proc-note">Kolom Reject dan Rej % = reject kebun dibanding total panen. g/tan = gram panen per tanaman pada periode itu.</p>' +
-      tabel(['Periode', 'Hatsu', 'A', 'B', 'Reject', 'Total', 'Rej %', 'g/tan'], list.map(t => baris(t.label, t)).concat([baris('<b>Total</b>', sum, usedRows)]));
+    const tabList = sel.unit === 'hari' ? list.slice().reverse() : list;
+    const pages = Math.max(1, Math.ceil(tabList.length / TAB_PER));
+    if (tabPage >= pages) tabPage = pages - 1;
+    const colHead = [['Hatsu', '#2d5016'], ['A', '#65a30d'], ['B', '#d4a017'], ['Reject', '#dc2626'], ['Total', '#1b2a1d']];
+    const wide = sel.unit === 'hari' ? 'min-width:' + Math.max(300, list.length * 30) + 'px' : '';
 
+    html += '<div class="card"><h3 class="pk-sec-title">Panen &amp; Kirim</h3><div class="pk-controls">' +
+      seg('f-unit', 'Tampilan', [['hari', 'Hari'], ['minggu', 'Minggu'], ['bulan', 'Bulan']], sel.unit) +
+      seg('f-data', 'Data', [['both', 'Panen vs Kirim'], ['p', 'Panen'], ['k', 'Kirim']], sel.data) +
+      (sel.unit === 'minggu' ? select('f-batas', 'Batas minggu', [['bulan', 'Dipotong tanggal bulan'], ['senin', 'Senin–Sabtu']], sel.batas) : '') + '</div>' +
+      '<div class="rj-scroll"><div class="chart-container" style="' + wide + '"><canvas id="chart-sebar"></canvas></div></div>' +
+      '<div class="pk-legend"><span><i style="background:#2d5016"></i>Hatsuhana</span><span><i style="background:#65a30d"></i>Grade A</span><span><i style="background:#d4a017"></i>Grade B</span><span><i style="background:#dc2626"></i>Reject</span>' +
+      (both ? '<span>Warna penuh = panen, pudar = kirim</span>' : '') + '</div>' +
+      '<div id="pk-tab-anchor" class="pk-table"><table><thead><tr><th>Periode</th>' + colHead.map(h => '<th style="background:' + h[1] + '">' + h[0] + '</th>').join('') + '<th class="neu">Rej %</th><th class="neu">g/tan</th></tr></thead><tbody>' +
+      tabList.slice(tabPage * TAB_PER, (tabPage + 1) * TAB_PER).map(t => rowHtml(t.label, t, t.rows)).join('') +
+      '</tbody><tfoot>' + rowHtml('Total', sum, usedRows, true).replace(/^<tr>/, '<tr>') + '</tfoot></table></div>' +
+      (pages > 1 ? '<div class="gh2-pager"><button type="button" class="btn btn-sm" data-tpg="-1"' + (tabPage === 0 ? ' disabled' : '') + '>‹ Sebelumnya</button><span>Hal ' + (tabPage + 1) + ' / ' + pages + '</span><button type="button" class="btn btn-sm" data-tpg="1"' + (tabPage >= pages - 1 ? ' disabled' : '') + '>Berikutnya ›</button></div>' : '') +
+      '<p class="gh2-hint pk-foot">' + (both ? 'Angka atas = panen, biru = kirim. ' : '') + 'Satuan kg. Reject dan Rej % = reject kebun dibanding total panen. g/tan = gram panen per tanaman.</p></div>';
 
-    // ===== Tren Reject =====
+    // ---- Tren reject ----
     // rk_* = reject kebun, rp_* = reject prosesing (dari Code.gs Processing)
     const pre = sel.rScope === 'kebun' ? ['rk_'] : sel.rScope === 'prosesing' ? ['rp_'] : ['rk_', 'rp_'];
     const sufSet = new Set();
@@ -240,29 +263,34 @@
       tersedia.forEach(j => { t.kg[j[0]] = (t.kg[j[0]] || 0) + rv(r, j[0]); });
     });
     const rList = [...rPer.keys()].sort().map(k => rPer.get(k));
-    html += '<h3 class="proc-h">Tren Reject</h3>' +
-      select('f-rscope', 'Data reject', [['gabungan', 'Gabungan (kebun + prosesing)'], ['kebun', 'Reject kebun saja'], ['prosesing', 'Reject prosesing saja']], sel.rScope) + '<div class="row-2">' +
-      select('f-runit', 'Tampilan', [['hari', 'Per hari'], ['minggu', 'Per minggu'], ['bulan', 'Per bulan']], sel.rUnit) +
-      select('f-rmetric', 'Satuan', [['pct', 'Persen dari panen (%)'], ['kg', 'Kilogram (kg)']], sel.rMetric) + '</div>' +
-      '<p class="gh2-hint" id="rj-hint">Pilih jenis reject (maksimal 4 agar grafik tidak berantakan).</p><div class="gh2-toggles">' +
-      tersedia.map(j => '<label class="gh2-toggle"><input type="checkbox" data-rj="' + j[0] + '"' + (sel.rTypes.indexOf(j[0]) >= 0 ? ' checked' : '') + '> ' + esc(j[1]) + '</label>').join('') + '</div>' +
-      '<div class="rj-scroll"><div class="chart-container" style="margin-top:.8rem;min-width:' + Math.max(300, rList.length * (sel.rUnit === 'hari' ? 30 : 60)) + 'px"><canvas id="chart-rj"></canvas></div></div>' +
-      '<p class="gh2-hint proc-note">Hari tanpa panen tidak digambar. Sentuh titik di grafik untuk melihat kg dan %.</p>';
-
-    const hy = (data.hyoshii || []).filter(h => sel.bulan === 'all' || String(h.tgl).startsWith(sel.bulan));
-    const terima = hy.reduce((s, h) => s + num(h.hk_hatsu) + num(h.hk_a11) + num(h.hk_a15) + num(h.hk_reject), 0);
-    html += '<p class="gh2-hint proc-note">Diterima Hyoshii (estimasi), ' + (sel.bulan === 'all' ? 'semua bulan' : blnNama(sel.bulan)) + ': <b>' + fmt(terima, 1) + ' kg</b></p>';
+    html += '<div class="card"><h3 class="pk-sec-title">Tren Reject</h3><div class="pk-controls">' +
+      select('f-rscope', 'Data reject', [['gabungan', 'Gabungan (kebun + prosesing)'], ['kebun', 'Reject kebun saja'], ['prosesing', 'Reject prosesing saja']], sel.rScope) +
+      seg('f-runit', 'Tampilan', [['hari', 'Hari'], ['minggu', 'Minggu'], ['bulan', 'Bulan']], sel.rUnit) +
+      seg('f-rmetric', 'Satuan', [['pct', '% dari panen'], ['kg', 'Kilogram']], sel.rMetric) + '</div>' +
+      '<div class="pk-label">Jenis reject <span id="rj-hint" class="pk-sub">(maksimal 4)</span></div><div class="rj-chips">' +
+      tersedia.map(j => '<label class="chip"><input type="checkbox" data-rj="' + j[0] + '"' + (sel.rTypes.indexOf(j[0]) >= 0 ? ' checked' : '') + '>' + esc(j[1]) + '</label>').join('') + '</div>' +
+      '<div class="rj-scroll"><div class="chart-container" style="min-width:' + Math.max(300, rList.length * (sel.rUnit === 'hari' ? 30 : 60)) + 'px"><canvas id="chart-rj"></canvas></div></div>' +
+      '<p class="gh2-hint pk-foot">Hari tanpa panen tidak digambar. Sentuh titik di grafik untuk melihat kg dan %.</p></div>';
     box.innerHTML = html;
 
-    [['f-bulan', 'bulan'], ['f-unit', 'unit'], ['f-data', 'data'], ['f-batas', 'batas'], ['f-runit', 'rUnit'], ['f-rmetric', 'rMetric'], ['f-rscope', 'rScope']].forEach(f => {
+    // ---- Interaksi ----
+    box.querySelectorAll('[data-seg]').forEach(gp => gp.addEventListener('click', ev => {
+      const b = ev.target.closest('button[data-v]');
+      if (!b) return;
+      sel[SEGMAP[gp.dataset.seg]] = b.dataset.v; tabPage = 0; renderAll(last);
+    }));
+    [['f-bulan', 'bulan'], ['f-batas', 'batas'], ['f-rscope', 'rScope']].forEach(f => {
       const el = $(f[0]);
-      if (el) el.addEventListener('change', () => { sel[f[1]] = el.value; if (f[1] === 'rScope') sel.rTypes = ['total']; renderAll(last); });
+      if (el) el.addEventListener('change', () => { sel[f[1]] = el.value; tabPage = 0; if (f[1] === 'rScope') sel.rTypes = ['total']; renderAll(last); });
     });
-
+    box.querySelectorAll('[data-tpg]').forEach(b => b.addEventListener('click', () => {
+      tabPage += Number(b.dataset.tpg); renderAll(last);
+      const a = $('pk-tab-anchor'); if (a) a.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }));
     box.querySelectorAll('[data-rj]').forEach(el => el.addEventListener('change', () => {
       const k = el.dataset.rj, i = sel.rTypes.indexOf(k);
       if (el.checked) {
-        if (sel.rTypes.length >= 4) { el.checked = false; $('rj-hint').textContent = 'Maksimal 4 jenis. Hilangkan centang yang lain dulu.'; return; }
+        if (sel.rTypes.length >= 4) { el.checked = false; $('rj-hint').textContent = '(maksimal 4, hilangkan yang lain dulu)'; return; }
         sel.rTypes.push(k);
       } else if (i >= 0) {
         if (sel.rTypes.length === 1) { el.checked = true; return; }
@@ -271,35 +299,37 @@
       renderAll(last);
     }));
 
-    if (window.Chart && $('chart-rj')) {
-      const persen = sel.rMetric === 'pct';
-      chartReject = new Chart($('chart-rj'), {
-        type: 'line',
-        data: {
-          labels: rList.map(t => t.label),
-          datasets: sel.rTypes.map((k, n) => {
-            const kgs = rList.map(t => t.panen > 0 ? +t.kg[k].toFixed(2) : null);
-            const pcs = rList.map(t => t.panen > 0 ? +(t.kg[k] / t.panen * 100).toFixed(1) : null);
-            return { label: (tersedia.find(t => t[0] === k) || [k, k])[1], data: persen ? pcs : kgs, kg: kgs, pct: pcs, borderColor: RJ_WARNA[n], backgroundColor: RJ_WARNA[n], borderWidth: 2, tension: .25, pointRadius: rList.length > 40 ? 2 : 3.5, spanGaps: true };
-          })
-        },
-        options: {
-          responsive: true, maintainAspectRatio: false, interaction: { mode: 'nearest', intersect: false },
-          scales: { y: { beginAtZero: true, ticks: { callback: v => v + (persen ? '%' : ' kg') } }, x: { ticks: { maxRotation: 60, autoSkip: rList.length > 31 } } },
-          plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } },
-            tooltip: { callbacks: { label: c => c.dataset.label + ': ' + c.dataset.pct[c.dataIndex] + '% · ' + c.dataset.kg[c.dataIndex] + ' kg' } } }
-        }
-      });
-    }
-
+    // ---- Grafik ----
     if (window.Chart) {
+      if (Chart.defaults && Chart.defaults.font) { Chart.defaults.font.family = "'Plus Jakarta Sans', system-ui, sans-serif"; Chart.defaults.color = '#66715f'; }
+      const grid = { color: '#eef2ea' };
+      if ($('chart-rj')) {
+        const persen = sel.rMetric === 'pct';
+        chartReject = new Chart($('chart-rj'), {
+          type: 'line',
+          data: {
+            labels: rList.map(t => t.label),
+            datasets: sel.rTypes.map((k, n) => {
+              const kgs = rList.map(t => t.panen > 0 ? +t.kg[k].toFixed(2) : null);
+              const pcs = rList.map(t => t.panen > 0 ? +(t.kg[k] / t.panen * 100).toFixed(1) : null);
+              return { label: (tersedia.find(t => t[0] === k) || [k, k])[1], data: persen ? pcs : kgs, kg: kgs, pct: pcs, borderColor: RJ_WARNA[n], backgroundColor: RJ_WARNA[n], borderWidth: 2.5, tension: .3, pointRadius: rList.length > 40 ? 2 : 3.5, spanGaps: true };
+            })
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false, interaction: { mode: 'nearest', intersect: false },
+            scales: { y: { beginAtZero: true, grid, ticks: { callback: v => v + (persen ? '%' : ' kg') } }, x: { grid: { display: false }, ticks: { maxRotation: 60, autoSkip: rList.length > 31 } } },
+            plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, usePointStyle: true } },
+              tooltip: { callbacks: { label: c => c.dataset.label + ': ' + c.dataset.pct[c.dataIndex] + '% · ' + c.dataset.kg[c.dataIndex] + ' kg' } } }
+          }
+        });
+      }
       const warna = ['#2d5016', '#65a30d', '#d4a017', '#dc2626'], nama = ['Hatsuhana', 'Grade A', 'Grade B', 'Reject'];
       const sets = [];
-      kinds.forEach(j => nama.forEach((n, i) => sets.push({ label: n, stack: j, backgroundColor: warna[i] + (j === 'k' && kinds.length > 1 ? '99' : ''), data: list.map(t => +t[j][i].toFixed(2)) })));
+      kinds.forEach(j => nama.forEach((n, i) => sets.push({ label: n, stack: j, backgroundColor: warna[i] + (j === 'k' && both ? '80' : ''), borderRadius: 3, maxBarThickness: 44, data: list.map(t => +t[j][i].toFixed(2)) })));
       chartPanen = new Chart($('chart-sebar'), {
         type: 'bar', data: { labels: list.map(t => t.label), datasets: sets },
-        options: { responsive: true, maintainAspectRatio: false, scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true } },
-          plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, filter: it => it.datasetIndex < 4 } } } }
+        options: { responsive: true, maintainAspectRatio: false, scales: { x: { stacked: true, grid: { display: false }, ticks: { maxRotation: 60, autoSkip: list.length > 31 } }, y: { stacked: true, beginAtZero: true, grid } },
+          plugins: { legend: { display: false } } }
       });
     }
   }

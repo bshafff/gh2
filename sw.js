@@ -1,4 +1,4 @@
-const CACHE_NAME = 'awb-gh2-v12';
+const CACHE_NAME = 'awb-gh2-v13';
 const BASE_CACHE = [
   './',
   './index.html',
@@ -8,6 +8,7 @@ const BASE_CACHE = [
   './app.js',
   './processing.js',
   './riwayat.js',
+  './install.js',
   './manifest.json',
   './logo-awb.png',
   './icon-192.png',

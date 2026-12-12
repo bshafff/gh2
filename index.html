@@ -14,28 +14,6 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./gh2.css">
-  <style>
-    /* ===== Style tambahan untuk modul Processing ===== */
-    .proc-section { margin-top: 1.2rem; }
-    .proc-status { font-size: 0.75rem; padding: 0.25rem 0.5rem; border-radius: 4px; display: inline-block; margin-bottom: 0.5rem; }
-    .proc-status.ok { background: #dcfce7; color: #166534; }
-    .proc-status.warn { background: #fef9c3; color: #854d0e; }
-    .proc-status.err { background: #fee2e2; color: #991b1b; }
-    .proc-status.syncing { background: #dbeafe; color: #1e40af; }
-
-    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0.5rem; margin-bottom: 1rem; }
-    .kpi-card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.6rem; text-align: center; }
-    .kpi-label { font-size: 0.7rem; color: #64748b; margin-bottom: 0.25rem; }
-    .kpi-value { font-size: 1rem; font-weight: 700; color: #1e293b; }
-    .kpi-value small { font-size: 0.75rem; font-weight: 500; }
-
-    .chart-container { position: relative; height: 220px; margin-bottom: 1rem; }
-    .proc-table-wrap { overflow-x: auto; }
-    .proc-table-wrap table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
-    .proc-table-wrap th, .proc-table-wrap td { padding: 0.4rem 0.3rem; border-bottom: 1px solid #e2e8f0; white-space: nowrap; }
-    .proc-table-wrap th { background: #f1f5f9; font-weight: 600; text-align: left; position: sticky; top: 0; }
-    .text-right { text-align: right; }
-  </style>
 </head>
 <body>
 
@@ -54,6 +32,7 @@
     <p class="sheet-status" id="net-status"></p>
     <div class="sheet-actions">
       <button type="button" class="btn" id="btn-pull">Muat data dari Sheet</button>
+      <button type="button" class="btn" id="btn-install" hidden>Pasang aplikasi</button>
       <button type="button" class="btn" id="btn-update">Update aplikasi</button>
     </div>
     <div class="sheet-foot" id="app-version-label"></div>
@@ -176,22 +155,13 @@
     </div>
 
     <div class="tab-content" id="tab-data">
-    <!-- ===== SECTION BARU: DATA PROCESSING GH 2 ===== -->
-    <div class="card proc-section">
-      <div class="card-title" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
-        <span>Data Processing (GH 2)</span>
-        <button type="button" class="btn btn-sm btn-secondary" id="btn-refresh-proc">Refresh</button>
-      </div>
-      <div id="proc-status" class="proc-status">Memuat...</div>
-      <div id="proc-content">
-        <div id="proc-kpi"></div>
-        <div class="chart-container"><canvas id="chart-panen"></canvas></div>
-        <div class="chart-container"><canvas id="chart-reject"></canvas></div>
-        <div id="proc-table"></div>
-      </div>
+    <div class="pk-head">
+      <div><h2 class="pk-title">Data Panen GH 2</h2><div id="proc-status" class="proc-status">Memuat...</div></div>
+      <button type="button" class="btn btn-sm btn-secondary" id="btn-refresh-proc">Refresh</button>
     </div>
+    <div id="proc-content"></div>
 
-  </div>
+    </div>
   </div>
 </div>
 
@@ -201,6 +171,13 @@
   <button type="button" class="bn-item" data-tab="tab-data"><span class="bn-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>Data Panen</button>
 </nav>
 
+<div class="install-bar" id="install-bar" hidden role="region" aria-label="Pasang aplikasi">
+  <img src="./icon-192.png" alt="">
+  <div class="ib-txt" id="ib-text"></div>
+  <button type="button" class="btn btn-sm btn-primary ib-go" id="ib-go">Pasang</button>
+  <button type="button" class="ib-x" id="ib-x" aria-label="Tutup">&times;</button>
+</div>
+
 <div id="toast" class="toast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
@@ -208,6 +185,7 @@
 <script src="./app.js"></script>
 <script src="./processing.js"></script>
 <script src="./riwayat.js"></script>
+<script src="./install.js"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };

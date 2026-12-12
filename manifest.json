@@ -2,6 +2,7 @@
   "name": "Kegiatan Grower GH 2 - AWB",
   "short_name": "Grower GH2",
   "description": "Form kegiatan harian grower Greenhouse Produksi 2 PT. Agri Wangi Berry",
+  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
