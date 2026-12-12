@@ -5,7 +5,7 @@ window.GH2_CONFIG = {
 
   // ===== TAMBAHAN: KONEKSI KE PWA PROCESSING =====
   // URL Web App Apps Script dari PWA Processing (sama yang ada di core.js processing)
-  PROCESSING_URL: 'https://script.google.com/macros/s/AKfycby932mPrhOZSRQLzSdwDboYufp6h-NRIii2vFvK5bfozFVm3qTDBhC11IJK56VE8veDTQ/exec',
+  PROCESSING_URL: 'https://script.google.com/macros/s/AKfycbzFH0VaTltPXfsMgSzndBn_vom1saSgI247fa9_ru4GXbGqxUnjHlUmoABBTvtYJ4ISTg/exec',
   PROCESSING_API_KEY: 'AWB_PROCESSING_2026',
 
   NAMA: [
