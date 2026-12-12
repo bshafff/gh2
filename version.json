@@ -1,5 +1,5 @@
 {
-  "version": "2.1.0",
+  "version": "2.1.1",
   "released": "2026-12-12",
-  "notes": "Tampilan disamakan dengan PWA Lebah: navigasi bawah dan menu Pengaturan."
+  "notes": "Perbaikan navigasi bawah di layar lebar."
 }
