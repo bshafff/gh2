@@ -10,6 +10,93 @@
   const MAX_ROW = 120;
   const $ = id => document.getElementById(id);
 
+  // ===== VERSION CHECK =====
+  const APP_VERSION_KEY = 'gh2_app_version_v1';
+  let currentRemoteVersion = null;
+  let updateCheckInterval = null;
+
+  async function checkVersion(silent) {
+    try {
+      const res = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
+      if (!res.ok) return;
+      const remote = await res.json();
+      currentRemoteVersion = remote;
+      const localVer = localStorage.getItem(APP_VERSION_KEY);
+
+      // Update label versi di UI kalau ada
+      const verEl = $('app-version-label');
+      if (verEl) verEl.textContent = 'v' + (localVer || remote.version || '?');
+
+      if (!localVer) {
+        localStorage.setItem(APP_VERSION_KEY, remote.version);
+        return;
+      }
+
+      if (localVer !== remote.version) {
+        // Ada versi baru — tampilkan notifikasi
+        showUpdateBanner(remote);
+      }
+    } catch (err) {
+      console.warn('[VERSION] Gagal cek:', err);
+    }
+  }
+
+  function showUpdateBanner(remote) {
+    // Hapus banner lama kalau ada
+    const old = $('update-banner');
+    if (old) old.remove();
+
+    const banner = document.createElement('div');
+    banner.id = 'update-banner';
+    banner.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:9999;background:#2563eb;color:#fff;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 2px 8px rgba(0,0,0,0.2);font-size:0.85rem;';
+    banner.innerHTML = 
+      '<div style="flex:1;">' +
+        '<b>🆕 Versi ' + esc(remote.version) + ' tersedia!</b><br>' +
+        '<span style="opacity:0.9;font-size:0.75rem;">' + esc(remote.notes || 'Perbaikan dan peningkatan.') + '</span>' +
+      '</div>' +
+      '<button id="btn-update-now" style="background:#fff;color:#2563eb;border:none;padding:8px 16px;border-radius:6px;font-weight:700;cursor:pointer;white-space:nowrap;">Update Sekarang</button>';
+
+    document.body.appendChild(banner);
+
+    $('btn-update-now').addEventListener('click', async () => {
+      const btn = $('btn-update-now');
+      btn.disabled = true;
+      btn.textContent = '⏳...';
+
+      // Simpan versi baru
+      localStorage.setItem(APP_VERSION_KEY, remote.version);
+
+      // Unregister SW lama
+      if ('serviceWorker' in navigator) {
+        try {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map(r => r.unregister()));
+        } catch (e) { console.warn('SW unregister fail:', e); }
+      }
+
+      // Hapus cache lama
+      if ('caches' in window) {
+        try {
+          const keys = await caches.keys();
+          await Promise.all(keys.map(k => caches.delete(k)));
+        } catch (e) { console.warn('Cache delete fail:', e); }
+      }
+
+      // Reload paksa
+      setTimeout(() => {
+        window.location.replace(window.location.pathname + '?v=' + Date.now());
+      }, 500);
+    });
+  }
+
+  function startVersionCheck() {
+    // Cek saat pertama load
+    checkVersion(false);
+    // Cek tiap 30 menit
+    if (updateCheckInterval) clearInterval(updateCheckInterval);
+    updateCheckInterval = setInterval(() => checkVersion(false), 30 * 60 * 1000);
+  }
+
   let sending = false, dirty = false;
 
   // ---------- util ----------
@@ -31,7 +118,6 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
   // ---------- baca & validasi form ----------
-  // '' = kosong, angka = valid, NaN = tidak valid. Terima 3,5 | 3.5 | ½ | 1/2
   function parseNum(raw) {
     let s = String(raw == null ? '' : raw).trim().replace(/\s+/g, '');
     if (s === '') return '';
@@ -64,7 +150,6 @@
     return e;
   }
 
-  // return null kalau valid, atau { msg, focus }
   function validate(e) {
     if (!e.nama) return { msg: 'Pilih nama lengkap', focus: 'f-nama' };
     if (!e.tanggal) return { msg: 'Isi tanggal', focus: 'f-tgl' };
@@ -125,13 +210,12 @@
         else { item.status = 'error'; item.err = (r && r.error) || 'Ditolak server'; failMsg = item.err; }
       } catch (e) {
         item.err = 'Tidak ada koneksi'; failMsg = failMsg || 'Tidak ada koneksi, data tersimpan dan akan dikirim ulang';
-        break; // koneksi putus: berhenti, coba lagi nanti
+        break;
       }
     }
-    // todo berisi referensi ke objek di hist, jadi cukup simpan hist
     setHist(hist);
     sending = false; refreshUi();
-    if (okCount && !failMsg) toast('Terkirim ke Sheet (' + okCount + ')');
+    if (okCount && !failMsg) toast('✓ ' + okCount + ' data terkirim ke Google Sheet');
     else if (failMsg) toast(failMsg, 'error');
   }
 
@@ -157,7 +241,7 @@
     const box = $('gh2-hist');
     const rows = hist.slice(0, 10);
     box.innerHTML = rows.length ? rows.map(h => {
-      const b = h.status === 'sent' ? '<span class="badge ok">Terkirim</span>' : h.status === 'error' ? '<span class="badge err">Gagal</span>' : '<span class="badge wait">Menunggu</span>';
+      const b = h.status === 'sent' ? '<span class="badge ok">Terkirim</span>' : h.status === 'error' ? '<span class="badge err">Gagal</span> : '<span class="badge wait">Menunggu</span>';
       return '<div class="gh2-hist-item"><div class="gh2-hist-main"><b>' + esc(fmtTgl(h.entry.tanggal)) + ' · ' + esc(h.entry.nama) + '</b><span>' + esc(h.status === 'error' && h.err ? h.err : summaryOf(h.entry)) + '</span></div>' + b + '</div>';
     }).join('') : '<p class="gh2-hint" style="margin:0">Belum ada.</p>';
   }
@@ -190,7 +274,7 @@
     setHist(hist);
     clearActivity(); $('f-tgl').value = todayLocal();
     refreshUi();
-    toast(CFG.SCRIPT_URL ? 'Mengirim...' : 'Tersimpan di HP (belum tersambung ke Sheet)');
+    toast(CFG.SCRIPT_URL ? '⏳ Mengirim...' : '✓ Tersimpan di HP (belum tersambung ke Sheet)');
     await flush();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -213,7 +297,7 @@
     const list = fields(), i = list.indexOf(t);
     e.preventDefault();
     const nxt = list[i + dir];
-    if (nxt) { nxt.focus(); if (nxt.select && nxt.type !== 'date') { try { nxt.select(); } catch (er) { /* abaikan */ } } }
+    if (nxt) { nxt.focus(); if (nxt.select && nxt.type !== 'date') { try { nxt.select(); } catch (er) { /* abaikan */ } }
     else t.blur();
   });
   document.addEventListener('focusin', e => {
@@ -238,8 +322,17 @@
     $('btn-resend').addEventListener('click', () => flush(true));
     window.addEventListener('online', () => flush());
     refreshUi(); flush();
+
+    // Start version check
+    startVersionCheck();
+
     dirty = false;
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(err => console.warn('SW gagal:', err));
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').then(reg => {
+        // Cek SW update tiap 30 menit juga
+        setInterval(() => reg.update(), 30 * 60 * 1000);
+      }).catch(err => console.warn('SW gagal:', err));
+    }
   }
   window.GH2 = { readForm, validate, flush, getHist, init };
   document.addEventListener('DOMContentLoaded', init);
