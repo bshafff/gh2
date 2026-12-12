@@ -1,5 +1,5 @@
 {
-  "version": "2.2.1",
+  "version": "2.3.0",
   "released": "2026-12-12",
-  "notes": "Nama dan email kosong saat aplikasi dibuka."
+  "notes": "Riwayat dari spreadsheet, edit data, dan impor data lama."
 }
