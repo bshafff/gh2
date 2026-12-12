@@ -48,3 +48,6 @@
 .proc-note { margin: 8px 0; }
 #proc-content td:first-child { white-space: normal; }
 #proc-content .v-k { color: var(--blue); }
+.rw-head { display: flex; justify-content: space-between; align-items: center; }
+.btn[hidden] { display: none !important; }
+details.card summary { cursor: pointer; }
