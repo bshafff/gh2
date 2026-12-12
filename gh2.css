@@ -41,3 +41,6 @@
 #toast { top: auto; bottom: calc(76px + env(safe-area-inset-bottom)); }
 #toast.toast-success { background: var(--surface); color: var(--ink); border-left: 5px solid var(--ok); }
 #toast.toast-error { background: var(--surface); color: var(--ink); border-left: 5px solid var(--berry); }
+@media (min-width: 900px) {
+  .bottom-nav { left: 50%; right: auto; transform: translateX(-50%); width: 560px; bottom: 14px; height: 64px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 99px; box-shadow: var(--shadow-2); }
+}
