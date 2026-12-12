@@ -1,5 +1,5 @@
 {
-  "version": "2.5.0",
+  "version": "2.6.0",
   "released": "2026-12-12",
-  "notes": "Tampilan Data Panen lebih rapi, bisa dipasang sebagai aplikasi."
+  "notes": "Bisa dibuka dan diisi tanpa sinyal; data terkirim otomatis saat ada sinyal."
 }

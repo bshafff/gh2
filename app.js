@@ -118,6 +118,41 @@
   function fmtTgl(iso) { return String(iso || '').split('-').reverse().join('/'); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
+  // ---------- antrian offline (IndexedDB, juga dibaca service worker) ----------
+  function idb() {
+    return new Promise((ok, no) => {
+      const r = indexedDB.open('gh2-outbox', 1);
+      r.onupgradeneeded = () => { r.result.createObjectStore('q', { keyPath: 'id' }); r.result.createObjectStore('done', { keyPath: 'id' }); };
+      r.onsuccess = () => ok(r.result);
+      r.onerror = () => no(r.error);
+    });
+  }
+  function qtx(store, mode, fn) {
+    return idb().then(db => new Promise((ok, no) => {
+      const t = db.transaction(store, mode), r = fn(t.objectStore(store));
+      t.oncomplete = () => ok(r && r.result);
+      t.onerror = t.onabort = () => no(t.error);
+    }));
+  }
+  const qPut = e => qtx('q', 'readwrite', st => st.put({ id: e.id, entry: e })).catch(() => {});
+  const qDel = id => qtx('q', 'readwrite', st => st.delete(id)).catch(() => {});
+  const BG_SYNC = 'SyncManager' in window;
+  function registerSync() {
+    try { if ('serviceWorker' in navigator && BG_SYNC) navigator.serviceWorker.ready.then(r => r.sync.register('gh2-flush')).catch(() => {}); } catch (e) { /* abaikan */ }
+  }
+  // Hasil kirim otomatis dari service worker -> perbarui status di riwayat HP ini
+  async function reconcile() {
+    try {
+      const done = await qtx('done', 'readonly', st => st.getAll());
+      if (!done || !done.length) return;
+      const hist = getHist(); let ch = false;
+      done.forEach(d => { const h = hist.find(x => x.entry.id === d.id); if (h && h.status !== 'sent') { h.status = d.status; h.err = d.err || ''; ch = true; } });
+      if (ch) setHist(hist);
+      await qtx('done', 'readwrite', st => { done.forEach(d => st.delete(d.id)); return null; });
+      refreshUi();
+    } catch (e) { /* abaikan */ }
+  }
+
   // ---------- baca & validasi form ----------
   function parseNum(raw) {
     let s = String(raw == null ? '' : raw).trim().replace(/\s+/g, '');
@@ -184,7 +219,7 @@
 
   async function postEntry(entry) {
     const ctl = new AbortController();
-    const tm = setTimeout(() => ctl.abort(), 30000);
+    const tm = setTimeout(() => ctl.abort(), 15000);
     try {
       const res = await fetch(CFG.SCRIPT_URL, {
         method: 'POST',
@@ -207,10 +242,10 @@
     for (const item of todo) {
       try {
         const r = await postEntry(item.entry);
-        if (r && r.ok) { item.status = 'sent'; item.err = ''; okCount++; }
-        else { item.status = 'error'; item.err = (r && r.error) || 'Ditolak server'; failMsg = item.err; }
+        if (r && r.ok) { item.status = 'sent'; item.err = ''; okCount++; qDel(item.entry.id); }
+        else { item.status = 'error'; item.err = (r && r.error) || 'Ditolak server'; failMsg = item.err; qDel(item.entry.id); }
       } catch (e) {
-        item.err = 'Tidak ada koneksi'; failMsg = failMsg || 'Tidak ada koneksi, data tersimpan dan akan dikirim ulang';
+        item.err = 'Tidak ada koneksi'; failMsg = failMsg || 'Belum ada sinyal. Data aman di HP dan dikirim otomatis nanti.';
         break;
       }
     }
@@ -236,7 +271,7 @@
     const dot = $('sync-dot'), banner = $('gh2-banner'), btn = $('btn-resend');
     dot.className = 'auth-status ' + (sending ? 'syncing' : (!CFG.SCRIPT_URL || pending ? 'error' : 'ok'));
     if (!CFG.SCRIPT_URL) { banner.hidden = false; banner.textContent = 'Belum tersambung ke Google Sheet. Data hanya tersimpan di HP ini.'; }
-    else if (pending) { banner.hidden = false; banner.textContent = pending + ' data belum terkirim. Akan dicoba lagi saat ada internet.'; }
+    else if (pending) { banner.hidden = false; banner.textContent = pending + ' data tersimpan di HP, belum terkirim. ' + (BG_SYNC ? 'Otomatis terkirim begitu ada sinyal, tidak perlu buka aplikasi.' : 'Akan dikirim begitu ada sinyal dan aplikasi dibuka.'); }
     else { banner.hidden = true; }
     btn.hidden = !pending || !CFG.SCRIPT_URL;
     const box = $('gh2-hist');
@@ -278,10 +313,11 @@
     const map = load(K_EMAIL, {}); map[e.nama] = e.email; store(K_EMAIL, map);
     hist.unshift({ entry: e, status: 'pending', at: Date.now(), err: '' }); histPage = 0;
     setHist(hist);
+    qPut(e).then(registerSync);
     clearActivity(); $('f-tgl').value = todayLocal();
     refreshUi();
-    toast(CFG.SCRIPT_URL ? '⏳ Mengirim...' : '✓ Tersimpan di HP (belum tersambung ke Sheet)');
-    await flush();
+    toast(!CFG.SCRIPT_URL ? '✓ Tersimpan di HP (belum tersambung ke Sheet)' : navigator.onLine ? '⏳ Mengirim...' : '✓ Tersimpan di HP. Terkirim otomatis saat ada sinyal.');
+    if (navigator.onLine) await flush(); else refreshUi();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
   function onReset() {
@@ -331,7 +367,12 @@
       histPage += Number(b.dataset.pg); refreshUi();
     });
     window.addEventListener('online', () => flush());
-    refreshUi(); flush();
+    refreshUi(); reconcile(); flush();
+    getHist().filter(h => h.status === 'pending').forEach(h => qPut(h.entry));
+    registerSync();
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { reconcile(); flush(); } });
+    if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', ev => { if (ev.data && ev.data.type === 'gh2-synced') reconcile(); });
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
     // Start version check
     startVersionCheck();

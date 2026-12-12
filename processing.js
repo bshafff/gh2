@@ -72,6 +72,10 @@
       }
     }
 
+    if (!navigator.onLine) {
+      const c0 = loadCache();
+      if (c0) { renderAll(c0); if (statusEl) { statusEl.textContent = '⚠ Offline, menampilkan data terakhir'; statusEl.className = 'proc-status warn'; } return; }
+    }
     if (btn) { btn.disabled = true; btn.textContent = '⟳ Memuat...'; }
     if (statusEl) { statusEl.textContent = 'Menyambung ke Processing...'; statusEl.className = 'proc-status syncing'; }
 
