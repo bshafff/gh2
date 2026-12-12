@@ -1,5 +1,5 @@
 {
-  "version": "2.3.0",
+  "version": "2.4.0",
   "released": "2026-12-12",
-  "notes": "Riwayat dari spreadsheet, edit data, dan impor data lama."
+  "notes": "Riwayat berhalaman, panen per hari + g/tanaman, tren reject."
 }

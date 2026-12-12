@@ -6,7 +6,8 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const NUM = { gen: 'n-gen', daun: 'n-daun', sulur: 'n-sulur', tunas: 'n-tunas', cupat: 'n-cupat', seleksi: 'n-seleksi', panen: 'n-panen' };
   const SEC = ['bay', 'b1', 'd1', 'b2', 'd2', 'air'];
-  let rows = [], limit = 30, editing = null, busy = false;
+  const PER = 10;
+  let rows = [], page = 0, editing = null, busy = false;
 
   async function api(body) {
     const res = await fetch(CFG.SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ key: CFG.API_KEY }, body)) });
@@ -26,14 +27,18 @@
     const nama = $('rw-nama').value, bln = $('rw-bulan').value;
     const f = rows.filter(r => (!nama || r.nama === nama) && (!bln || r.tanggal.startsWith(bln)));
     $('rw-status').textContent = f.length + ' data';
-    $('rw-list').innerHTML = f.slice(0, limit).map(r => {
+    const pages = Math.max(1, Math.ceil(f.length / PER));
+    if (page >= pages) page = pages - 1;
+    $('rw-list').innerHTML = f.slice(page * PER, (page + 1) * PER).map(r => {
       const p = Object.keys(NUM).filter(k => r[k]).map(k => NUM[k] && ({ gen: 'General', daun: 'Daun', sulur: 'Sulur', tunas: 'Tunas', cupat: 'Cupat', seleksi: 'Seleksi', panen: 'Panen' })[k] + ' ' + r[k]);
       if (r.fo_bay || r.fo_b1) p.push('Foliar');
       if (r.pe_bay || r.pe_b1) p.push('Pestisida');
       if (!p.length && r.lain) p.push(r.lain);
       return '<div class="gh2-hist-item"><div class="gh2-hist-main"><b>' + esc(r.tanggal.split('-').reverse().join('/') + ' · ' + r.nama) + '</b><span>' + esc(p.join(' · ') || '-') + '</span></div><button type="button" class="btn btn-sm" data-row="' + r.row + '">Edit</button></div>';
     }).join('');
-    $('rw-more').hidden = f.length <= limit;
+    const pg = $('rw-pager');
+    pg.hidden = pages <= 1;
+    pg.innerHTML = '<button type="button" class="btn btn-sm" data-pg="-1"' + (page === 0 ? ' disabled' : '') + '>‹ Sebelumnya</button><span>Hal ' + (page + 1) + ' / ' + pages + '</span><button type="button" class="btn btn-sm" data-pg="1"' + (page >= pages - 1 ? ' disabled' : '') + '>Berikutnya ›</button>';
   }
 
   const tab = id => document.querySelector('[data-tab="' + id + '"]').click();
@@ -105,9 +110,14 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     (CFG.NAMA || []).forEach(n => $('rw-nama').add(new Option(n, n)));
-    ['rw-nama', 'rw-bulan'].forEach(id => $(id).addEventListener('change', () => { limit = 30; render(); }));
+    ['rw-nama', 'rw-bulan'].forEach(id => $(id).addEventListener('change', () => { page = 0; render(); }));
     $('rw-load').addEventListener('click', load);
-    $('rw-more').addEventListener('click', () => { limit += 30; render(); });
+    $('rw-pager').addEventListener('click', ev => {
+      const b = ev.target.closest('[data-pg]');
+      if (!b || b.disabled) return;
+      page += Number(b.dataset.pg); render();
+      $('rw-list').closest('.card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
     $('rw-list').addEventListener('click', ev => {
       const b = ev.target.closest('[data-row]');
       if (b) edit(rows.find(r => r.row === Number(b.dataset.row)));

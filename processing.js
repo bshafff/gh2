@@ -14,7 +14,7 @@
   const CACHE_TTL = 5 * 60 * 1000; // 5 menit
 
   // Chart instances (agar bisa destroy saat re-render)
-  let chartPanen = null;
+  let chartPanen = null, chartReject = null;
 
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -107,7 +107,10 @@
   const BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
   const blnNama = ym => BLN[Number(ym.slice(5, 7)) - 1] + ' ' + ym.slice(0, 4);
   const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  const sel = { bulan: null, unit: 'minggu', batas: 'bulan', data: 'both' };
+  const HARI = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+  const sel = { bulan: null, unit: 'minggu', batas: 'bulan', data: 'both', rUnit: 'hari', rMetric: 'pct', rTypes: ['total'] };
+  const RJ = [['rk_poli', 'Polinasi'], ['rk_crack', 'Cracking'], ['rk_hpt', 'HPT'], ['rk_overripe', 'Overripe'], ['rk_bruise', 'Bruise'], ['rk_kuning', 'Buah Kuning'], ['rk_frozen', 'Frozen'], ['rk_albino', 'Albino']];
+  const RJ_WARNA = ['#dc2626', '#2563eb', '#d4a017', '#65a30d'];
   let last = null;
 
   const vals = r => ({
@@ -135,9 +138,11 @@
   }
 
   // kunci minggu: hari Senin; kalau dipotong bulan, tidak melewati tanggal 1
-  function periodOf(tgl) {
-    if (sel.unit === 'bulan') return { key: tgl.slice(0, 7), label: blnNama(tgl.slice(0, 7)) };
+  function periodOf(tgl, unit) {
+    unit = unit || sel.unit;
+    if (unit === 'bulan') return { key: tgl.slice(0, 7), label: blnNama(tgl.slice(0, 7)) };
     const d = new Date(tgl + 'T00:00:00');
+    if (unit === 'hari') return { key: tgl, label: HARI[d.getDay()] + ' ' + Number(tgl.slice(8)) + ' ' + BLN[Number(tgl.slice(5, 7)) - 1] };
     const a = new Date(d); a.setDate(d.getDate() - (d.getDay() + 6) % 7);
     const z = new Date(a); z.setDate(a.getDate() + (sel.batas === 'bulan' ? 6 : 5));
     let s = iso(a), e = iso(z);
@@ -160,6 +165,7 @@
     const box = $('proc-content');
     const rows = ((data && data.panen) || []).filter(r => r.tgl).sort((a, b) => a.tgl.localeCompare(b.tgl));
     if (chartPanen) { chartPanen.destroy(); chartPanen = null; }
+    if (chartReject) { chartReject.destroy(); chartReject = null; }
     if (!rows.length) { box.innerHTML = '<p class="gh2-hint">Belum ada data panen GH 2.</p>'; return; }
     const pop = ((data.populasi) || []).filter(x => x.tgl).sort((a, b) => a.tgl.localeCompare(b.tgl));
     const months = [...new Set(rows.map(r => r.tgl.slice(0, 7)))].reverse();
@@ -180,7 +186,7 @@
       ]) +
       (pop.length ? '' : '<p class="gh2-hint">Jumlah tanaman GH 2 belum terbaca dari Processing.</p>') +
       '<h3 class="proc-h">Persebaran Panen &amp; Kirim</h3><div class="row-2">' +
-      select('f-unit', 'Tampilan', [['minggu', 'Per minggu'], ['bulan', 'Per bulan']], sel.unit) +
+      select('f-unit', 'Tampilan', [['hari', 'Per hari'], ['minggu', 'Per minggu'], ['bulan', 'Per bulan']], sel.unit) +
       select('f-data', 'Data', [['both', 'Panen vs Kirim'], ['p', 'Panen'], ['k', 'Kirim']], sel.data) + '</div>' +
       (sel.unit === 'minggu' ? select('f-batas', 'Batas minggu', [['bulan', 'Dipotong tanggal bulan'], ['senin', 'Senin–Sabtu']], sel.batas) : '');
 
@@ -188,8 +194,9 @@
     const per = new Map();
     (sel.unit === 'bulan' ? rows : dipilih).forEach(r => {
       const pr = periodOf(r.tgl), v = vals(r);
-      if (!per.has(pr.key)) per.set(pr.key, { label: pr.label, p: [0, 0, 0, 0], k: [0, 0, 0, 0] });
+      if (!per.has(pr.key)) per.set(pr.key, { label: pr.label, p: [0, 0, 0, 0], k: [0, 0, 0, 0], rows: [] });
       const t = per.get(pr.key);
+      t.rows.push(r);
       v.p.forEach((x, i) => { t.p[i] += x; t.k[i] += v.k[i]; });
     });
     const list = [...per.keys()].sort().map(k => per.get(k));
@@ -197,20 +204,84 @@
     const sum = { p: [0, 0, 0, 0], k: [0, 0, 0, 0] };
     list.forEach(t => kinds.forEach(j => t[j].forEach((x, i) => { sum[j][i] += x; })));
     const cell = (t, i) => kinds.map(j => '<div class="v-' + j + '">' + fmt(i < 4 ? t[j][i] : total(t[j]), 1) + '</div>').join('');
-    const baris = (label, t) => [label].concat([0, 1, 2, 3, 4].map(i => cell(t, i)));
-    html += '<div class="chart-container"><canvas id="chart-sebar"></canvas></div>' +
+    const usedRows = [].concat.apply([], list.map(t => t.rows));
+    const baris = (label, t, rws) => {
+      const tp = total(t.p), pr = produktivitas(rws || t.rows, pop);
+      return [label].concat([0, 1, 2, 3, 4].map(i => cell(t, i)), [kinds.indexOf('p') < 0 ? '-' : pct(t.p[3], tp), pop.length && kinds.indexOf('p') >= 0 ? fmt(pr.gpt, 1) : '-']);
+    };
+    html += (sel.unit === 'hari' ? '<div class="rj-scroll"><div class="chart-container" style="min-width:' + Math.max(300, list.length * 30) + 'px"><canvas id="chart-sebar"></canvas></div></div>' : '<div class="chart-container"><canvas id="chart-sebar"></canvas></div>') +
       (sel.data === 'both' ? '<p class="gh2-hint proc-note">Tiap sel: atas = panen, bawah (biru) = kirim. Satuan kg.</p>' : '<p class="gh2-hint proc-note">Satuan kg.</p>') +
-      tabel(['Periode', 'Hatsu', 'A', 'B', 'Reject', 'Total'], list.map(t => baris(t.label, t)).concat([baris('<b>Total</b>', sum)]));
+      '<p class="gh2-hint proc-note">Rej % = reject dibanding total panen. g/tan = gram panen per tanaman pada periode itu.</p>' +
+      tabel(['Periode', 'Hatsu', 'A', 'B', 'Reject', 'Total', 'Rej %', 'g/tan'], list.map(t => baris(t.label, t)).concat([baris('<b>Total</b>', sum, usedRows)]));
+
+
+    // ===== Tren Reject =====
+    const tersedia = [['total', 'Total Keseluruhan']].concat(RJ.filter(j => rows.some(r => num(r[j[0]]) > 0)));
+    const lain = new Set();
+    rows.forEach(r => Object.keys(r).forEach(k => { if (k.indexOf('rk_') === 0 && num(r[k]) > 0 && !RJ.some(j => j[0] === k)) lain.add(k); }));
+    lain.forEach(k => tersedia.push([k, k.slice(3).replace(/_/g, ' ').replace(/^./, c => c.toUpperCase())]));
+    sel.rTypes = sel.rTypes.filter(k => tersedia.some(t => t[0] === k));
+    if (!sel.rTypes.length) sel.rTypes = ['total'];
+    const rv = (r, k) => (k === 'total' ? vals(r).p[3] : num(r[k]));
+    const rPer = new Map();
+    (sel.rUnit === 'bulan' ? rows : dipilih).forEach(r => {
+      const pr = periodOf(r.tgl, sel.rUnit);
+      if (!rPer.has(pr.key)) rPer.set(pr.key, { label: pr.label, panen: 0, kg: {} });
+      const t = rPer.get(pr.key);
+      t.panen += total(vals(r).p);
+      tersedia.forEach(j => { t.kg[j[0]] = (t.kg[j[0]] || 0) + rv(r, j[0]); });
+    });
+    const rList = [...rPer.keys()].sort().map(k => rPer.get(k));
+    html += '<h3 class="proc-h">Tren Reject</h3><div class="row-2">' +
+      select('f-runit', 'Tampilan', [['hari', 'Per hari'], ['minggu', 'Per minggu'], ['bulan', 'Per bulan']], sel.rUnit) +
+      select('f-rmetric', 'Satuan', [['pct', 'Persen dari panen (%)'], ['kg', 'Kilogram (kg)']], sel.rMetric) + '</div>' +
+      '<p class="gh2-hint" id="rj-hint">Pilih jenis reject (maksimal 4 agar grafik tidak berantakan).</p><div class="gh2-toggles">' +
+      tersedia.map(j => '<label class="gh2-toggle"><input type="checkbox" data-rj="' + j[0] + '"' + (sel.rTypes.indexOf(j[0]) >= 0 ? ' checked' : '') + '> ' + esc(j[1]) + '</label>').join('') + '</div>' +
+      '<div class="rj-scroll"><div class="chart-container" style="margin-top:.8rem;min-width:' + Math.max(300, rList.length * (sel.rUnit === 'hari' ? 30 : 60)) + 'px"><canvas id="chart-rj"></canvas></div></div>' +
+      '<p class="gh2-hint proc-note">Hari tanpa panen tidak digambar. Sentuh titik di grafik untuk melihat kg dan %.</p>';
 
     const hy = (data.hyoshii || []).filter(h => sel.bulan === 'all' || String(h.tgl).startsWith(sel.bulan));
     const terima = hy.reduce((s, h) => s + num(h.hk_hatsu) + num(h.hk_a11) + num(h.hk_a15) + num(h.hk_reject), 0);
     html += '<p class="gh2-hint proc-note">Diterima Hyoshii (estimasi), ' + (sel.bulan === 'all' ? 'semua bulan' : blnNama(sel.bulan)) + ': <b>' + fmt(terima, 1) + ' kg</b></p>';
     box.innerHTML = html;
 
-    [['f-bulan', 'bulan'], ['f-unit', 'unit'], ['f-data', 'data'], ['f-batas', 'batas']].forEach(f => {
+    [['f-bulan', 'bulan'], ['f-unit', 'unit'], ['f-data', 'data'], ['f-batas', 'batas'], ['f-runit', 'rUnit'], ['f-rmetric', 'rMetric']].forEach(f => {
       const el = $(f[0]);
       if (el) el.addEventListener('change', () => { sel[f[1]] = el.value; renderAll(last); });
     });
+
+    box.querySelectorAll('[data-rj]').forEach(el => el.addEventListener('change', () => {
+      const k = el.dataset.rj, i = sel.rTypes.indexOf(k);
+      if (el.checked) {
+        if (sel.rTypes.length >= 4) { el.checked = false; $('rj-hint').textContent = 'Maksimal 4 jenis. Hilangkan centang yang lain dulu.'; return; }
+        sel.rTypes.push(k);
+      } else if (i >= 0) {
+        if (sel.rTypes.length === 1) { el.checked = true; return; }
+        sel.rTypes.splice(i, 1);
+      }
+      renderAll(last);
+    }));
+
+    if (window.Chart && $('chart-rj')) {
+      const persen = sel.rMetric === 'pct';
+      chartReject = new Chart($('chart-rj'), {
+        type: 'line',
+        data: {
+          labels: rList.map(t => t.label),
+          datasets: sel.rTypes.map((k, n) => {
+            const kgs = rList.map(t => t.panen > 0 ? +t.kg[k].toFixed(2) : null);
+            const pcs = rList.map(t => t.panen > 0 ? +(t.kg[k] / t.panen * 100).toFixed(1) : null);
+            return { label: (tersedia.find(t => t[0] === k) || [k, k])[1], data: persen ? pcs : kgs, kg: kgs, pct: pcs, borderColor: RJ_WARNA[n], backgroundColor: RJ_WARNA[n], borderWidth: 2, tension: .25, pointRadius: rList.length > 40 ? 2 : 3.5, spanGaps: true };
+          })
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false, interaction: { mode: 'nearest', intersect: false },
+          scales: { y: { beginAtZero: true, ticks: { callback: v => v + (persen ? '%' : ' kg') } }, x: { ticks: { maxRotation: 60, autoSkip: rList.length > 31 } } },
+          plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } },
+            tooltip: { callbacks: { label: c => c.dataset.label + ': ' + c.dataset.pct[c.dataIndex] + '% · ' + c.dataset.kg[c.dataIndex] + ' kg' } } }
+        }
+      });
+    }
 
     if (window.Chart) {
       const warna = ['#2d5016', '#65a30d', '#d4a017', '#dc2626'], nama = ['Hatsuhana', 'Grade A', 'Grade B', 'Reject'];

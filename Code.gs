@@ -15,6 +15,29 @@ const CFG = {
   LOCK_MS: 30000
 };
 
+// Judul kolom (baris 1) - urutan sama dengan KEYS
+const HEADERS = ['Timestamp', 'Email Address', 'Tanggal', 'Nama Lengkap',
+  'General Pruning (row)', 'Pruning Daun (row)', 'Pruning Sulur (row)', 'Pruning Tunas Air (row)', 'Pruning Cupat (row)', 'Seleksi Bunga dan Buah (row)', 'Panen (row)',
+  'Foliar - Bay', 'Foliar - Nama Bahan 1', 'Foliar - Dosis 1', 'Foliar - Nama Bahan 2', 'Foliar - Dosis 2', 'Foliar - Air (L)',
+  'Pestisida - Bay', 'Pestisida - Nama Bahan 1', 'Pestisida - Dosis 1', 'Pestisida - Nama Bahan 2', 'Pestisida - Dosis 2', 'Pestisida - Air (L)',
+  'Kegiatan Lain-lain', 'Kendala'];
+
+function setHeader_(sh) {
+  sh.getRange(1, 1, 1, HEADERS.length).setNumberFormat('@').setValues([HEADERS])
+    .setFontWeight('bold').setBackground('#e8f0e0').setWrap(true).setVerticalAlignment('middle');
+  sh.setFrozenRows(1);
+}
+// Kalau baris 1 masih berisi data (tanggal/timestamp), sisipkan baris judul di atasnya.
+// Kalau baris 1 sudah teks judul (mis. "Timestamp"), dibiarkan.
+function ensureHeader_(sh) {
+  if (sh.getLastRow() === 0) { setHeader_(sh); return; }
+  const a1 = sh.getRange(1, 1).getValue();
+  const s = String(a1 instanceof Date ? '' : a1).trim();
+  if (a1 instanceof Date || /^\d{1,2}\/\d{1,2}\/\d{4}/.test(s)) { sh.insertRowBefore(1); setHeader_(sh); }
+}
+// Bisa dijalankan manual dari editor Apps Script (pilih pasangHeader > Run)
+function pasangHeader() { ensureHeader_(sheet_().sh); }
+
 function doGet() { return out_({ ok: true, message: 'Form Grower GH 2 aktif' }); }
 
 function doPost(e) {
@@ -23,6 +46,7 @@ function doPost(e) {
     lock.waitLock(CFG.LOCK_MS);
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     if (body.key !== CFG.API_KEY) return out_({ ok: false, error: 'Unauthorized' });
+    ensureHeader_(sheet_().sh);
     if (body.action !== 'append' || !body.entry) return out_({ ok: false, error: 'Permintaan tidak dikenal' });
     const en = body.entry;
     const bad = check_(en);

@@ -51,3 +51,11 @@
 .rw-head { display: flex; justify-content: space-between; align-items: center; }
 .btn[hidden] { display: none !important; }
 details.card summary { cursor: pointer; }
+
+/* Pager halaman */
+.gh2-pager { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-top: .7rem; }
+.gh2-pager[hidden] { display: none; }
+.gh2-pager span { font-size: .8rem; color: var(--muted); font-weight: 700; text-align: center; }
+.gh2-pager .btn[disabled] { opacity: .4; cursor: default; }
+.rj-scroll { overflow-x: auto; }
+.rj-scroll .chart-container { height: 260px; }

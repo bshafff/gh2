@@ -97,7 +97,8 @@
     updateCheckInterval = setInterval(() => checkVersion(false), 30 * 60 * 1000);
   }
 
-  let sending = false, dirty = false;
+  const HIST_PER = 5;
+  let sending = false, dirty = false, histPage = 0;
 
   // ---------- util ----------
   function todayLocal(d) {
@@ -239,7 +240,12 @@
     else { banner.hidden = true; }
     btn.hidden = !pending || !CFG.SCRIPT_URL;
     const box = $('gh2-hist');
-    const rows = hist.slice(0, 10);
+    const pages = Math.max(1, Math.ceil(hist.length / HIST_PER));
+    if (histPage >= pages) histPage = pages - 1;
+    const rows = hist.slice(histPage * HIST_PER, (histPage + 1) * HIST_PER);
+    const pg = $('gh2-hist-pager');
+    pg.hidden = pages <= 1;
+    pg.innerHTML = '<button type="button" class="btn btn-sm" data-pg="-1"' + (histPage === 0 ? ' disabled' : '') + '>‹ Sebelumnya</button><span>Hal ' + (histPage + 1) + ' / ' + pages + '</span><button type="button" class="btn btn-sm" data-pg="1"' + (histPage >= pages - 1 ? ' disabled' : '') + '>Berikutnya ›</button>';
     box.innerHTML = rows.length ? rows.map(h => {
       const b = h.status === 'sent' ? '<span class="badge ok">Terkirim</span>' : h.status === 'error' ? '<span class="badge err">Gagal</span>' : '<span class="badge wait">Menunggu</span>';
       return '<div class="gh2-hist-item"><div class="gh2-hist-main"><b>' + esc(fmtTgl(h.entry.tanggal)) + ' · ' + esc(h.entry.nama) + '</b><span>' + esc(h.status === 'error' && h.err ? h.err : summaryOf(h.entry)) + '</span></div>' + b + '</div>';
@@ -270,7 +276,7 @@
     if (hist.some(h => h.entry.nama === e.nama && h.entry.tanggal === e.tanggal) &&
         !confirm('Hari itu sudah pernah kirim atas nama ' + e.nama + '. Kirim lagi sebagai data tambahan?')) return;
     const map = load(K_EMAIL, {}); map[e.nama] = e.email; store(K_EMAIL, map);
-    hist.unshift({ entry: e, status: 'pending', at: Date.now(), err: '' });
+    hist.unshift({ entry: e, status: 'pending', at: Date.now(), err: '' }); histPage = 0;
     setHist(hist);
     clearActivity(); $('f-tgl').value = todayLocal();
     refreshUi();
@@ -319,6 +325,11 @@
     $('btn-kirim').addEventListener('click', onKirim);
     $('btn-reset').addEventListener('click', onReset);
     $('btn-resend').addEventListener('click', () => flush(true));
+    $('gh2-hist-pager').addEventListener('click', ev => {
+      const b = ev.target.closest('[data-pg]');
+      if (!b || b.disabled) return;
+      histPage += Number(b.dataset.pg); refreshUi();
+    });
     window.addEventListener('online', () => flush());
     refreshUi(); flush();
 
